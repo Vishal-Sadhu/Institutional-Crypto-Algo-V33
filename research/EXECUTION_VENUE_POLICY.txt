@@ -1,0 +1,25 @@
+V3.2 Execution Venue Policy
+
+1. Primary Execution Venue
+- Delta Exchange is the approved primary execution venue for V3.2.
+- PAPER and any future approved LIVE orders are to be placed on Delta only.
+
+2. Intelligence / Confirmation Venues
+- Deribit is used for market intelligence, options data, perpetual-market confirmation, Greeks, GEX, IV, funding, order-book, and trade-flow research/confirmation.
+- Deribit is not an execution venue for V3.2 unless a future change is explicitly reviewed and approved.
+
+3. Other Venues
+- Binance and any other exchanges are research/reference sources only unless explicitly approved otherwise.
+- Their documentation or market data may be used to study market structure, perpetual mechanics, funding, liquidity, execution, or cross-exchange behavior.
+- No order execution may be routed to those venues by default.
+
+4. Multi-Source Signal Policy
+- Signals may combine information from multiple trusted sources.
+- Multi-source intelligence does not change the execution venue.
+- Actual trade execution remains Delta-only.
+
+5. Change-Control Rule
+- No execution-venue change is allowed without an explicit design review, safety review, regression testing, PAPER verification, and user approval.
+
+6. Safety Rule
+- LIVE remains disabled unless all future pre-LIVE requirements are satisfied and explicitly approved.

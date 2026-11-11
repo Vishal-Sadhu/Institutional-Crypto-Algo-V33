@@ -1,0 +1,6 @@
+ccxt>=4.4.82
+python-dotenv>=1.0.1
+PyYAML>=6.0.2
+aiohttp>=3.10.0
+# Optional: structured logging helper (used if you add JSON logging)
+# python-json-logger>=2.0.7

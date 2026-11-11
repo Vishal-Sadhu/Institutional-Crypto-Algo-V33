@@ -1,0 +1,6852 @@
+# Institutional Crypto Quant Research Knowledge Base
+
+**Filename:** `INSTITUTIONAL_CRYPTO_QUANT_RESEARCH_KNOWLEDGE_BASE.md`
+**Purpose:** Long-term institutional-style research reference for data-driven cryptocurrency quantitative trading research.
+**Research orientation:** Quantitative research, market microstructure, derivatives, statistical modelling, portfolio/risk engineering, execution, machine learning, data engineering, validation, and research reproducibility.
+
+> **Research standard:** A backtest is evidence about a historical simulation, not proof of future profitability. Every empirical claim should be treated as conditional on data quality, sample period, market regime, costs, execution assumptions, and statistical methodology.
+
+---
+
+# 0. Research Philosophy
+
+An institutional quantitative research process can be represented as:
+
+```text
+Economic / Market Hypothesis
+        ↓
+Data Definition
+        ↓
+Point-in-Time Data Acquisition
+        ↓
+Data Quality & Lineage
+        ↓
+Feature Construction
+        ↓
+Statistical Description
+        ↓
+Hypothesis Test
+        ↓
+Signal Construction
+        ↓
+Cost-Aware Backtest
+        ↓
+Out-of-Sample Validation
+        ↓
+Robustness / Multiple-Testing Analysis
+        ↓
+Risk & Portfolio Construction
+        ↓
+Execution Simulation
+        ↓
+Stress / Scenario Analysis
+        ↓
+Paper Trading
+        ↓
+Production Readiness Review
+        ↓
+Continuous Monitoring
+```
+
+The central principle is:
+
+> **Research the data-generating process before optimizing the trading rule.**
+
+A useful research object is not merely:
+
+```text
+feature → buy/sell
+```
+
+but:
+
+```text
+Market state
+→ observable information
+→ statistical relationship
+→ conditional return/risk distribution
+→ transaction-cost-adjusted opportunity
+→ portfolio exposure
+→ execution feasibility
+→ residual risk
+```
+
+---
+
+# 1. Knowledge Architecture
+
+## 1.1 Core layers
+
+| Layer                    | Primary questions                                                           |
+| ------------------------ | --------------------------------------------------------------------------- |
+| Mathematical foundations | What statistical objects are being estimated?                               |
+| Time series              | Is the process stationary, persistent, autocorrelated, or regime-dependent? |
+| Microstructure           | How do orders, liquidity, and trades transform into prices?                 |
+| Crypto market structure  | How do spot, perpetuals, futures, options and exchanges interact?           |
+| Feature engineering      | What information can be measured without leakage?                           |
+| Signal research          | Is there conditional predictive information?                                |
+| Portfolio construction   | How should independent signals become positions?                            |
+| Risk engineering         | What can cause unacceptable loss?                                           |
+| Execution                | Can theoretical alpha survive real market frictions?                        |
+| Validation               | Is the result robust rather than selected by chance?                        |
+| ML                       | Can nonlinear structure improve forecasting without overfitting?            |
+| Data engineering         | Can the entire research dataset be reproduced exactly?                      |
+| Operations               | Can failures be detected before capital is exposed?                         |
+
+---
+
+# 2. Dependency-Aware Research Roadmap
+
+## Level 1 — Quantitative Foundations
+
+Learn:
+
+* probability
+* statistics
+* linear algebra
+* calculus
+* optimization
+* distributions
+* estimation
+* hypothesis testing
+* Monte Carlo
+* resampling
+
+**Deliverable:** ability to derive and interpret basic statistical estimators.
+
+---
+
+## Level 2 — Statistics & Time Series
+
+Learn:
+
+* random walks
+* stationarity
+* autocorrelation
+* AR/MA/ARIMA
+* unit-root testing
+* cointegration
+* VAR/VECM
+* state-space models
+* Kalman filtering
+* structural breaks
+* volatility modelling
+
+**Deliverable:** ability to determine whether a statistical relationship is persistent enough to investigate.
+
+---
+
+## Level 3 — Market Microstructure
+
+Learn:
+
+* bid/ask
+* spreads
+* LOB
+* trade classification
+* order-flow imbalance
+* queue dynamics
+* price impact
+* adverse selection
+* liquidity
+
+**Deliverable:** ability to construct event-time and order-book features correctly.
+
+---
+
+## Level 4 — Crypto Market Structure
+
+Learn:
+
+* spot
+* perpetual swaps
+* futures
+* funding
+* basis
+* open interest
+* liquidations
+* exchange fragmentation
+* cross-exchange price discovery
+* stablecoin effects
+
+**Deliverable:** ability to understand the crypto market as a fragmented multi-venue derivatives ecosystem.
+
+---
+
+## Level 5 — Derivatives
+
+Learn:
+
+* forwards
+* futures
+* perpetuals
+* options
+* Black-Scholes framework
+* Greeks
+* volatility surface
+* skew
+* term structure
+* gamma
+* vanna
+* charm
+* volatility risk
+
+**Deliverable:** ability to represent derivative positioning quantitatively.
+
+---
+
+## Level 6 — Feature Engineering
+
+Learn:
+
+* normalization
+* rolling features
+* cross-sectional ranks
+* volatility scaling
+* orthogonalization
+* neutralization
+* feature stability
+* point-in-time construction
+* leakage prevention
+
+---
+
+## Level 7 — Signal Research
+
+Research:
+
+* momentum
+* trend
+* mean reversion
+* carry
+* basis
+* funding
+* liquidity
+* order flow
+* volatility
+* cross-sectional effects
+* derivatives positioning
+
+**Deliverable:** statistically defensible hypotheses rather than indicator combinations.
+
+---
+
+## Level 8 — Risk Engineering
+
+Learn:
+
+* volatility targeting
+* risk budgets
+* VaR
+* Expected Shortfall
+* drawdown
+* concentration
+* liquidity risk
+* leverage risk
+* tail risk
+* stress testing
+
+---
+
+## Level 9 — Backtesting & Validation
+
+Learn:
+
+* event-driven simulation
+* order-book replay
+* realistic fills
+* transaction costs
+* walk-forward testing
+* purged CV
+* embargo
+* multiple testing
+* PBO
+* DSR
+* reality checks
+
+---
+
+## Level 10 — Execution
+
+Learn:
+
+* market vs limit orders
+* execution scheduling
+* market impact
+* queue position
+* adverse selection
+* latency
+* routing
+* partial fills
+* reconciliation
+
+---
+
+## Level 11 — Machine Learning
+
+Only after the preceding layers are understood:
+
+* supervised learning
+* gradient boosting
+* probabilistic prediction
+* calibration
+* feature selection
+* concept drift
+* model monitoring
+* deep learning
+* sequence models
+
+---
+
+## Level 12 — Advanced / HFT
+
+Research:
+
+* market making
+* queue models
+* event-time modelling
+* latency arbitrage
+* high-frequency price formation
+* optimal control
+* stochastic control
+* multi-venue execution
+
+---
+
+# 3. Quantitative Foundations
+
+## 3.1 Probability
+
+### Conditional probability
+
+$$
+P(A|B)=\frac{P(A\cap B)}{P(B)}
+$$
+
+Trading relevance:
+
+* conditional return distributions
+* regime-conditioned volatility
+* probability of fill
+* probability of adverse movement
+* conditional liquidation risk
+
+### Bayes' theorem
+
+$$
+P(A|B)=
+\frac{P(B|A)P(A)}
+{P(B)}
+$$
+
+Useful for:
+
+* regime inference
+* Bayesian signal updating
+* probabilistic classification
+* latent-state estimation
+
+---
+
+## 3.2 Expectation
+
+For a discrete random variable:
+
+$$
+E[X]=\sum_x xP(X=x)
+$$
+
+For a continuous random variable:
+
+$$
+E[X]=\int x f(x)\,dx
+$$
+
+Trading uses:
+
+* expected return
+* expected transaction cost
+* expected shortfall
+* expected utility
+* expected fill probability
+
+---
+
+## 3.3 Variance
+
+$$
+Var(X)=E[(X-E[X])^2]
+$$
+
+and:
+
+$$
+Cov(X,Y)=E[(X-E[X])(Y-E[Y])]
+$$
+
+Portfolio variance:
+
+$$
+\sigma_p^2=w^\top\Sigma w
+$$
+
+where:
+
+* \(w\) = portfolio weights
+* \(\Sigma\) = covariance matrix
+
+---
+
+## 3.4 Correlation
+
+$$
+\rho_{XY}=
+\frac{Cov(X,Y)}
+{\sigma_X\sigma_Y}
+$$
+
+Correlation is not causation and is not necessarily stable.
+
+Crypto correlations can change substantially during:
+
+* volatility shocks
+* liquidity crises
+* deleveraging
+* market-wide risk events
+* stablecoin stress
+* exchange-specific events
+
+---
+
+## 3.5 Heavy Tails
+
+Crypto returns commonly motivate investigation of:
+
+* Student-t distributions
+* skewed distributions
+* generalized error distributions
+* extreme-value methods
+* tail dependence
+
+Do not automatically assume Gaussian returns.
+
+A Gaussian assumption makes:
+
+$$
+P(|X|>x)
+$$
+
+decay much faster than many empirically observed financial distributions.
+
+---
+
+## 3.6 Copulas
+
+Copulas separate:
+
+```text
+marginal distributions
+```
+
+from:
+
+```text
+dependence structure
+```
+
+Useful for:
+
+* multi-asset risk
+* tail dependence
+* portfolio stress
+* stablecoin/asset relationships
+* derivative portfolios
+
+Caution:
+
+* copula choice is model risk
+* dependence can be regime-dependent
+* historical dependence may fail during crises
+
+---
+
+## 3.7 Law of Large Numbers
+
+Sample averages converge toward expected values under appropriate assumptions.
+
+Important warning:
+
+> A large crypto dataset does not automatically provide a large number of independent observations.
+
+High-frequency observations can be highly dependent.
+
+---
+
+## 3.8 Central Limit Theorem
+
+Under appropriate assumptions:
+
+$$
+\sqrt{n}
+\left(
+\bar X-\mu
+\right)
+\Rightarrow N(0,\sigma^2)
+$$
+
+Do not apply CLT mechanically to:
+
+* clustered volatility
+* strongly dependent observations
+* overlapping labels
+* order-book event streams
+* regime-changing processes
+
+---
+
+## 3.9 Bootstrap
+
+Bootstrap estimates uncertainty by resampling observations.
+
+Generic procedure:
+
+```text
+Original sample
+      ↓
+Resample
+      ↓
+Calculate statistic
+      ↓
+Repeat
+      ↓
+Empirical sampling distribution
+      ↓
+Confidence interval
+```
+
+SciPy provides bootstrap confidence intervals including BCa methodology.
+
+Source:
+
+* SciPy `bootstrap`: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html
+
+---
+
+## 3.10 Block Bootstrap
+
+For time series, ordinary iid bootstrap can destroy serial dependence.
+
+Alternatives:
+
+* moving block bootstrap
+* stationary bootstrap
+* circular block bootstrap
+* dependent wild bootstrap
+
+Use block methods when the dependence structure matters.
+
+---
+
+## 3.11 Hypothesis Testing
+
+Basic structure:
+
+```text
+H0: no effect / no predictive relationship
+H1: effect exists
+```
+
+Important concepts:
+
+* test statistic
+* null distribution
+* p-value
+* Type I error
+* Type II error
+* statistical power
+* confidence interval
+* effect size
+
+A small p-value is not equivalent to:
+
+```text
+profitable strategy
+```
+
+and statistical significance is not equivalent to:
+
+```text
+economic significance
+```
+
+SciPy provides hypothesis tests, permutation tests, Monte Carlo tests, bootstrap methods and false-discovery-rate procedures.
+
+Source:
+
+* SciPy statistics: https://docs.scipy.org/doc/scipy/reference/stats.html
+
+---
+
+# 4. Multiple Testing & Research Selection
+
+A serious quant researcher must assume that thousands of hypotheses may be tested during development.
+
+Examples:
+
+```text
+100 assets
+× 20 features
+× 10 horizons
+× 10 parameterizations
+× 5 signal transformations
+```
+
+can create enormous implicit trial counts.
+
+Relevant methods:
+
+* Bonferroni
+* Holm
+* Benjamini-Hochberg FDR
+* White's Reality Check
+* Hansen SPA
+* Deflated Sharpe Ratio
+* Probability of Backtest Overfitting
+
+SciPy provides false-discovery-rate control:
+
+https://docs.scipy.org/doc/scipy/reference/stats.html
+
+---
+
+# 5. Time Series
+
+## 5.1 Stationarity
+
+Weak stationarity generally requires:
+
+$$
+E[X_t]=\mu
+$$
+
+$$
+Var(X_t)=\sigma^2
+$$
+
+and covariance depending only on lag:
+
+$$
+Cov(X_t,X_{t-k})=\gamma_k
+$$
+
+rather than absolute time.
+
+Crypto prices are generally not appropriate as stationary levels.
+
+Returns may be more suitable, but even returns can exhibit:
+
+* changing variance
+* structural breaks
+* autocorrelation
+* nonlinear dependence
+* regime changes
+
+---
+
+## 5.2 ACF
+
+$$
+\rho_k=
+\frac{\gamma_k}{\gamma_0}
+$$
+
+Used to diagnose serial dependence.
+
+Useful for:
+
+* returns
+* squared returns
+* volatility
+* order flow
+* funding
+* spreads
+
+---
+
+## 5.3 PACF
+
+Partial autocorrelation measures the relationship between \(X_t\) and \(X_{t-k}\) after controlling for intermediate lags.
+
+Useful for AR model diagnostics.
+
+---
+
+## 5.4 Unit Root
+
+Random-walk-like process:
+
+$$
+X_t=X_{t-1}+\epsilon_t
+$$
+
+can produce nonstationary levels.
+
+Important tests:
+
+* ADF
+* KPSS
+* Phillips-Perron
+
+Never interpret one test in isolation.
+
+---
+
+## 5.5 ADF
+
+Typical regression:
+
+$$
+\Delta y_t
+=
+\alpha+\beta t+\gamma y_{t-1}
++\sum_i \delta_i\Delta y_{t-i}
++\epsilon_t
+$$
+
+Null hypothesis commonly corresponds to a unit root.
+
+---
+
+## 5.6 KPSS
+
+KPSS reverses the usual framing:
+
+* null: stationarity
+* alternative: unit root / nonstationarity
+
+Using ADF and KPSS together can be more informative than either alone.
+
+---
+
+## 5.7 Cointegration
+
+Two nonstationary series can have a stationary linear combination:
+
+$$
+y_t-\beta x_t
+\sim I(0)
+$$
+
+This is fundamentally different from correlation.
+
+---
+
+## 5.8 Engle-Granger
+
+Workflow:
+
+```text
+1. Test individual series
+2. Estimate long-run regression
+3. Test residuals for stationarity
+```
+
+Failure modes:
+
+* unstable hedge ratio
+* structural breaks
+* changing economic relationship
+* multiple testing
+* transaction costs
+* short-sale/borrow constraints
+* crypto regime shifts
+
+---
+
+## 5.9 Johansen
+
+Multivariate framework for determining cointegrating rank.
+
+Useful when:
+
+* multiple assets interact
+* pairwise Engle-Granger is insufficient
+* vector error correction is appropriate
+
+---
+
+## 5.10 AR / MA / ARMA / ARIMA
+
+AR(p):
+
+$$
+X_t=c+\sum_{i=1}^{p}\phi_iX_{t-i}+\epsilon_t
+$$
+
+MA(q):
+
+$$
+X_t=\mu+\epsilon_t+
+\sum_{j=1}^{q}\theta_j\epsilon_{t-j}
+$$
+
+ARMA combines both.
+
+ARIMA adds differencing.
+
+These are useful benchmarks even when more sophisticated models are ultimately considered.
+
+---
+
+## 5.11 VAR
+
+For vector \(y_t\):
+
+$$
+y_t=c+A_1y_{t-1}+\cdots+A_py_{t-p}+\epsilon_t
+$$
+
+Potential crypto applications:
+
+* BTC / ETH
+* spot / futures
+* funding / basis / OI
+* multi-exchange prices
+
+---
+
+## 5.12 VECM
+
+For cointegrated systems:
+
+$$
+\Delta y_t=
+\Pi y_{t-1}
++\sum_{i=1}^{p-1}\Gamma_i\Delta y_{t-i}
++\epsilon_t
+$$
+
+The matrix \(\Pi\) contains long-run equilibrium information.
+
+---
+
+## 5.13 State-Space Models
+
+General form:
+
+$$
+x_t=Fx_{t-1}+w_t
+$$
+
+$$
+y_t=Hx_t+v_t
+$$
+
+Useful when:
+
+* latent state exists
+* hedge ratio changes
+* volatility is latent
+* observations are noisy
+
+---
+
+## 5.14 Kalman Filter
+
+Recursive estimation of latent state.
+
+Crypto applications:
+
+* dynamic hedge ratios
+* latent fair value
+* spread estimation
+* dynamic beta
+* microstructure state estimation
+
+---
+
+## 5.15 HMM
+
+Hidden Markov Model:
+
+```text
+Hidden state
+    ↓
+Transition probability
+    ↓
+Observation distribution
+```
+
+Potential states:
+
+* low volatility
+* high volatility
+* trend
+* mean reversion
+* stressed liquidity
+
+Do not assume HMM states have stable economic meaning merely because labels appear visually intuitive.
+
+---
+
+## 5.16 Structural Breaks
+
+Important methods:
+
+* CUSUM
+* Chow-type tests
+* Bai-Perron
+* binary segmentation
+* PELT
+* Bayesian change-point detection
+
+Crypto is particularly vulnerable to:
+
+* exchange launches
+* contract changes
+* regulatory events
+* market structure changes
+* liquidity migration
+* new derivatives products
+
+---
+
+# 6. Volatility
+
+## 6.1 Realized Variance
+
+For intraday returns \(r_{t,i}\):
+
+$$
+RV_t=\sum_{i=1}^{M}r_{t,i}^2
+$$
+
+Realized volatility:
+
+$$
+RVOL_t=\sqrt{RV_t}
+$$
+
+High-frequency estimation must consider:
+
+* bid/ask bounce
+* timestamp errors
+* asynchronous observations
+* market microstructure noise
+* jumps
+
+A review of realized-volatility forecasting covers realized variance, GARCH, stochastic volatility, HAR models, jumps and microstructure noise:
+
+https://www.sciencedirect.com/science/article/pii/S1226319218300619
+
+---
+
+## 6.2 Parkinson
+
+Range-based estimator:
+
+$$
+\hat\sigma^2
+=
+\frac{1}{4\ln 2}
+(\ln(H/L))^2
+$$
+
+Advantages:
+
+* uses high/low information
+
+Limitations:
+
+* assumes a particular price process
+* does not directly incorporate close-to-close information
+* can be sensitive to jumps and market microstructure
+
+---
+
+## 6.3 Garman-Klass
+
+Uses:
+
+* open
+* high
+* low
+* close
+
+to estimate variance more efficiently under its assumptions.
+
+---
+
+## 6.4 Rogers-Satchell
+
+Designed to allow drift effects under a continuous diffusion framework.
+
+---
+
+## 6.5 Yang-Zhang
+
+Combines:
+
+* overnight/open information
+* Rogers-Satchell component
+* open-close variation
+
+Crypto's 24/7 market means the interpretation of “overnight” must be adapted carefully.
+
+---
+
+## 6.6 EWMA
+
+$$
+\sigma_t^2=
+\lambda\sigma_{t-1}^2
++
+(1-\lambda)r_{t-1}^2
+$$
+
+Useful as a simple adaptive volatility estimator.
+
+---
+
+## 6.7 ARCH
+
+$$
+\sigma_t^2
+=
+\omega+
+\sum_{i=1}^{q}
+\alpha_i\epsilon_{t-i}^2
+$$
+
+---
+
+## 6.8 GARCH(1,1)
+
+$$
+\sigma_t^2
+=
+\omega+
+\alpha\epsilon_{t-1}^2+
+\beta\sigma_{t-1}^2
+$$
+
+with:
+
+$$
+\epsilon_t=\sigma_t z_t
+$$
+
+The `arch` Python package supports GARCH, EGARCH, HARCH, FIGARCH, APARCH, EWMA/RiskMetrics and related models.
+
+Sources:
+
+* https://arch.readthedocs.io/en/stable/univariate/volatility.html
+* https://arch.readthedocs.io/en/latest/univariate/univariate_volatility_modeling.html
+* https://arch.readthedocs.io/en/stable/univariate/univariate_volatility_forecasting.html
+
+---
+
+## 6.9 EGARCH
+
+Models log variance and can represent asymmetric responses without requiring variance positivity constraints in the same direct form as GARCH.
+
+---
+
+## 6.10 GJR-GARCH
+
+Adds asymmetric response to negative shocks.
+
+---
+
+## 6.11 Stochastic Volatility
+
+Volatility is treated as a latent stochastic process rather than deterministic recursion from observed residuals.
+
+---
+
+## 6.12 HAR-RV
+
+A useful benchmark:
+
+$$
+RV_{t+1}
+=
+\beta_0+
+\beta_dRV_t+
+\beta_wRV_t^{(w)}+
+\beta_mRV_t^{(m)}
++\epsilon_{t+1}
+$$
+
+where daily, weekly and monthly realized-volatility components represent heterogeneous horizons.
+
+---
+
+## 6.13 Implied Volatility
+
+IV is the volatility parameter that makes an option-pricing model reproduce an observed option price.
+
+IV is therefore:
+
+> model-implied, not directly observed physical volatility.
+
+Important distinction:
+
+```text
+Historical/RV = realized physical-market variability
+IV = option-market-implied parameter
+```
+
+The IV-RV spread can be studied, but should not automatically be interpreted as a guaranteed risk premium.
+
+---
+
+# 7. Market Microstructure
+
+## 7.1 Limit Order Book
+
+At minimum:
+
+```text
+Bid price / quantity
+Ask price / quantity
+```
+
+A deeper book:
+
+```text
+Level 1
+Level 2
+...
+Level N
+```
+
+Data types:
+
+* L1: top-of-book
+* L2: price-level depth
+* L3: order-level information where available
+
+---
+
+## 7.2 Mid Price
+
+$$
+m_t=\frac{b_t+a_t}{2}
+$$
+
+where:
+
+* \(b_t\) = best bid
+* \(a_t\) = best ask
+
+---
+
+## 7.3 Spread
+
+Absolute:
+
+$$
+S_t=a_t-b_t
+$$
+
+Relative:
+
+$$
+S_t^{rel}=
+\frac{a_t-b_t}{m_t}
+$$
+
+---
+
+## 7.4 Microprice
+
+A common queue-weighted formulation:
+
+$$
+P_\mu=
+\frac{aQ_b+bQ_a}{Q_a+Q_b}
+$$
+
+where:
+
+* \(Q_b\) = bid queue size
+* \(Q_a\) = ask queue size
+
+The exact definition can vary by research implementation.
+
+---
+
+## 7.5 Order Book Imbalance
+
+A simple imbalance:
+
+$$
+OBI=
+\frac{Q_b-Q_a}{Q_b+Q_a}
+$$
+
+Properties:
+
+* bounded in \([-1,1]\)
+* sensitive to depth definition
+* sensitive to spoofing/cancellation
+* must be tested across depth levels
+
+Do not assume a particular threshold is universal.
+
+---
+
+## 7.6 Order Flow Imbalance
+
+Cont, Kukanov and Stoikov study the price impact of order-book events and find a short-horizon relationship between price changes and order-flow imbalance, with sensitivity related to market depth.
+
+Primary source:
+
+* Rama Cont, Arseniy Kukanov, Sasha Stoikov, **The Price Impact of Order Book Events**, 2010/2014 versions:
+  https://arxiv.org/abs/1011.6402
+
+Conceptually:
+
+$$
+\Delta P_t
+\approx
+\lambda_t OFI_t
+$$
+
+where \(\lambda_t\) is related to available depth.
+
+Important:
+
+* this does not establish a universal trading threshold
+* relationship depends on sampling horizon and market
+* impact is endogenous
+* costs must be included
+
+---
+
+## 7.7 Signed Trade Volume
+
+A signed trade:
+
+$$
+v_t^{signed}=s_tv_t
+$$
+
+where:
+
+$$
+s_t\in\{-1,+1\}
+$$
+
+requires a trade-direction classification rule.
+
+---
+
+## 7.8 Lee-Ready
+
+Trade classification methodology for determining whether transactions are buyer- or seller-initiated.
+
+Important caveat:
+
+* developed for particular market-data environments
+* quote/trade timestamps matter
+* crypto feeds can have different sequencing properties
+
+---
+
+## 7.9 Bulk Volume Classification
+
+Classifies groups of trades according to inferred aggressor direction.
+
+Useful for:
+
+* order-flow analysis
+* volume imbalance
+* event-time features
+
+---
+
+## 7.10 Kyle's Lambda
+
+Simplified linear price-impact representation:
+
+$$
+\Delta P_t
+=
+\lambda q_t+\epsilon_t
+$$
+
+where:
+
+* \(q_t\) = signed order flow
+* \(\lambda\) = price impact coefficient
+
+Higher \(\lambda\) generally indicates greater price sensitivity to order flow under the model.
+
+---
+
+## 7.11 Amihud Illiquidity
+
+A widely used daily illiquidity proxy:
+
+$$
+ILLIQ=
+\frac{1}{T}
+\sum_{t=1}^{T}
+\frac{|R_t|}{V_t}
+$$
+
+where:
+
+* \(R_t\) = return
+* \(V_t\) = trading volume
+
+It is a coarse price-impact proxy and is not a substitute for full LOB analysis.
+
+---
+
+## 7.12 Hasbrouck
+
+Hasbrouck's work studies information and price discovery through transaction-level data.
+
+Important concepts:
+
+* trade information
+* quote revisions
+* price discovery
+* VAR-based microstructure models
+* information share
+
+---
+
+## 7.13 VPIN
+
+Volume-Synchronized Probability of Informed Trading.
+
+Concept:
+
+```text
+trade flow
+→ volume buckets
+→ buy/sell classification
+→ imbalance
+→ toxicity estimate
+```
+
+Important:
+
+* VPIN methodology is debated
+* classification assumptions matter
+* should not be presented as a universally validated informed-trading detector
+
+---
+
+## 7.14 Queue Dynamics
+
+Important variables:
+
+* queue size
+* queue ahead
+* queue behind
+* cancellation intensity
+* arrival intensity
+* execution probability
+* queue depletion
+* queue replenishment
+
+A limit order's theoretical price advantage can be irrelevant if its fill probability is too low.
+
+---
+
+## 7.15 Adverse Selection
+
+Passive liquidity providers face:
+
+```text
+fill
++
+subsequent adverse price movement
+```
+
+This is a central market-making problem.
+
+---
+
+## 7.16 Liquidity
+
+Liquidity is multidimensional:
+
+* spread
+* depth
+* turnover
+* resiliency
+* price impact
+* execution speed
+* cancellation dynamics
+
+Do not use volume alone as a complete liquidity measure.
+
+---
+
+# 8. Crypto Market Microstructure
+
+## 8.1 Exchange Fragmentation
+
+Crypto price formation is distributed across:
+
+* centralized exchanges
+* derivatives venues
+* spot venues
+* options venues
+* decentralized exchanges
+
+Consequences:
+
+* fragmented liquidity
+* venue-specific spreads
+* latency differences
+* different liquidation mechanisms
+* different funding conventions
+* different contract specifications
+
+---
+
+## 8.2 Spot / Perpetual Relationship
+
+Study:
+
+$$
+Basis_t=
+F_t-S_t
+$$
+
+and annualized basis:
+
+$$
+Basis_{annualized}
+\approx
+\frac{F_t-S_t}{S_t}
+\frac{365}{T}
+$$
+
+depending on contract convention.
+
+---
+
+## 8.3 Funding
+
+Perpetual futures use funding mechanisms to keep perpetual prices near an underlying/reference price.
+
+Research variables:
+
+* current funding
+* historical funding
+* predicted funding
+* funding dispersion across exchanges
+* funding persistence
+* funding volatility
+
+Bybit's official API documents historical funding-rate retrieval and notes that intervals differ by symbol.
+
+Source:
+
+* https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
+
+---
+
+## 8.4 Open Interest
+
+Open interest measures outstanding derivative contracts, subject to contract-specific definitions.
+
+Bybit exposes historical OI with configurable intervals.
+
+Source:
+
+* https://bybit-exchange.github.io/docs/v5/market/open-interest
+
+Interpretation must distinguish:
+
+```text
+price
++
+volume
++
+OI
++
+funding
+```
+
+rather than treating OI alone as bullish/bearish.
+
+---
+
+## 8.5 Liquidations
+
+Study:
+
+* liquidation volume
+* liquidation side
+* liquidation clusters
+* liquidation acceleration
+* liquidation/volume ratio
+* liquidation/OI ratio
+
+Potential mechanism:
+
+```text
+price movement
+→ forced liquidation
+→ market-order flow
+→ liquidity consumption
+→ additional price movement
+```
+
+This is a mechanism to investigate, not a guaranteed cascade model.
+
+---
+
+## 8.6 Exchange-Specific Data
+
+### Binance
+
+Official documentation provides WebSocket market streams including:
+
+* trades
+* aggregate trades
+* depth
+* diff-depth
+* derivatives streams
+
+Binance's current documentation also specifies operational constraints such as connection lifetime and stream limits.
+
+Sources:
+
+* https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/websocket-market-streams
+* https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/websocket-market-streams/Connect
+* https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/ws-api/account
+
+### Bybit
+
+Official documentation covers:
+
+* order book
+* funding
+* open interest
+* spot
+* linear contracts
+* inverse contracts
+* options
+
+Sources:
+
+* https://bybit-exchange.github.io/docs/v5/market/orderbook
+* https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
+* https://bybit-exchange.github.io/docs/v5/market/open-interest
+
+### Kraken
+
+Kraken's futures WebSocket book feed exposes snapshots and incremental book updates with sequence numbers.
+
+Source:
+
+* https://docs.kraken.com/api/docs/futures-api/websocket/book/
+
+---
+
+# 9. Derivatives
+
+## 9.1 Futures
+
+Core concepts:
+
+* contract multiplier
+* expiry
+* mark price
+* index price
+* basis
+* margin
+* maintenance margin
+* liquidation
+* funding for perpetuals
+
+---
+
+## 9.2 Perpetual Swaps
+
+Research:
+
+* funding mechanics
+* index construction
+* mark-price mechanics
+* insurance funds
+* auto-deleveraging
+* liquidation engines
+* contract-specific leverage rules
+
+Never assume that “perpetual” means identical mechanics across exchanges.
+
+---
+
+# 10. Options
+
+## 10.1 Black-Scholes Framework
+
+For a European call:
+
+$$
+C=Se^{-qT}N(d_1)-Ke^{-rT}N(d_2)
+$$
+
+where:
+
+$$
+d_1=
+\frac{
+\ln(S/K)+(r-q+\sigma^2/2)T
+}{
+\sigma\sqrt T
+}
+$$
+
+and:
+
+$$
+d_2=d_1-\sigma\sqrt T
+$$
+
+Crypto options require careful consideration of:
+
+* settlement currency
+* contract specification
+* forward/spot relationship
+* volatility conventions
+* funding/carry
+* liquidity
+* discrete jumps
+
+---
+
+## 10.2 Greeks
+
+### Delta
+
+$$
+\Delta=\frac{\partial V}{\partial S}
+$$
+
+### Gamma
+
+$$
+\Gamma=
+\frac{\partial^2V}{\partial S^2}
+$$
+
+### Vega
+
+$$
+Vega=
+\frac{\partial V}{\partial\sigma}
+$$
+
+### Theta
+
+$$
+\Theta=
+\frac{\partial V}{\partial t}
+$$
+
+### Rho
+
+$$
+\rho=
+\frac{\partial V}{\partial r}
+$$
+
+---
+
+## 10.3 Higher-Order Greeks
+
+Research:
+
+* vanna
+* charm
+* vomma
+* speed
+* zomma
+
+These matter when:
+
+* delta hedges change
+* volatility changes
+* spot moves rapidly
+* time-to-expiry becomes short
+
+---
+
+## 10.4 Volatility Surface
+
+Represent:
+
+$$
+IV(K,T)
+$$
+
+where:
+
+* \(K\) = strike
+* \(T\) = maturity
+
+Dimensions:
+
+```text
+strike
+×
+expiry
+×
+implied volatility
+```
+
+Research:
+
+* smile
+* skew
+* term structure
+* surface dynamics
+* interpolation
+* extrapolation
+* arbitrage constraints
+
+---
+
+## 10.5 Risk Reversal
+
+A risk reversal compares options at different deltas, commonly:
+
+```text
+OTM call IV
+-
+OTM put IV
+```
+
+Exact market convention must be documented.
+
+---
+
+## 10.6 Gamma Exposure
+
+GEX is a market convention for aggregating option gamma exposure.
+
+Generic conceptual representation:
+
+$$
+GEX
+\propto
+\sum_i
+Gamma_i
+\times
+OpenInterest_i
+\times
+ContractMultiplier_i
+\times
+PositionSign_i
+$$
+
+Critical warning:
+
+> The difficult part is not the multiplication. It is determining the correct sign, contract convention, dealer-position assumption, and unit normalization.
+
+Therefore:
+
+* raw option OI ≠ dealer position
+* public option data often does not reveal dealer inventory
+* “dealer GEX” requires assumptions
+* gamma flip levels are model-dependent
+
+Treat GEX as an empirical/market-convention framework, not a theorem.
+
+---
+
+## 10.7 Max Pain
+
+Max pain is a payoff-based heuristic based on outstanding option open interest.
+
+It should not be presented as a proven price-at-expiry attractor.
+
+---
+
+# 11. Statistical Arbitrage
+
+## 11.1 Pairs Trading
+
+Research workflow:
+
+```text
+Universe
+→ economically related pairs
+→ stationarity / cointegration
+→ hedge ratio
+→ spread
+→ half-life
+→ costs
+→ execution
+→ robustness
+```
+
+---
+
+## 11.2 Spread
+
+$$
+z_t=y_t-\beta x_t
+$$
+
+Standardized spread:
+
+$$
+Z_t=
+\frac{z_t-\mu_z}
+{\sigma_z}
+$$
+
+Rolling estimation should be point-in-time.
+
+---
+
+## 11.3 Ornstein-Uhlenbeck
+
+$$
+dX_t=
+\theta(\mu-X_t)dt+\sigma dW_t
+$$
+
+where:
+
+* \(\theta\) = mean-reversion speed
+* \(\mu\) = long-run mean
+* \(\sigma\) = diffusion scale
+
+Approximate half-life:
+
+$$
+t_{1/2}\approx
+\frac{\ln 2}{\theta}
+$$
+
+for the continuous OU parameterization.
+
+---
+
+## 11.4 Dynamic Hedge Ratios
+
+Kalman filtering can estimate:
+
+$$
+\beta_t
+$$
+
+rather than assuming:
+
+$$
+\beta_t=\beta
+$$
+
+This can help when relationships evolve, but adds model complexity.
+
+---
+
+## 11.5 Arbitrage Categories
+
+Research:
+
+* pairs
+* baskets
+* cross-exchange
+* triangular
+* spot-futures
+* funding
+* basis
+* options relative value
+
+For every arbitrage:
+
+```text
+gross spread
+− explicit fees
+− bid/ask
+− slippage
+− market impact
+− funding
+− financing
+− latency
+− execution uncertainty
+− transfer/settlement risk
+```
+
+---
+
+# 12. Factor Research
+
+Potential crypto factor families:
+
+| Factor          | Example representation           |
+| --------------- | -------------------------------- |
+| Momentum        | trailing risk-adjusted return    |
+| Trend           | time-series trend statistic      |
+| Volatility      | realized/forecast volatility     |
+| Liquidity       | spread/depth/impact              |
+| Volume          | volume surprise                  |
+| Funding         | funding percentile/z-score       |
+| Basis           | futures basis                    |
+| OI              | OI change / price-OI interaction |
+| Carry           | funding + basis                  |
+| Order flow      | signed volume / OFI              |
+| Cross-sectional | relative rank                    |
+| Beta            | market sensitivity               |
+| Volatility beta | sensitivity to market volatility |
+| Sentiment       | point-in-time sentiment score    |
+| On-chain        | activity/flow metrics            |
+
+Factor research should separate:
+
+```text
+factor definition
+→ normalization
+→ neutralization
+→ portfolio construction
+→ turnover
+→ costs
+→ factor decay
+→ capacity
+```
+
+---
+
+# 13. Feature Engineering
+
+## 13.1 Market Features
+
+Examples:
+
+$$
+r_t=\ln(P_t/P_{t-1})
+$$
+
+Rolling volatility:
+
+$$
+\sigma_t=
+Std(r_{t-n+1:t})
+$$
+
+Range:
+
+$$
+Range_t=
+\frac{H_t-L_t}{C_t}
+$$
+
+Volume surprise:
+
+$$
+VS_t=
+\frac{V_t}
+{Median(V_{t-n:t-1})}
+$$
+
+---
+
+## 13.2 Order Book Features
+
+Research:
+
+* OBI
+* OFI
+* microprice deviation
+* spread
+* depth
+* depth slope
+* depth concentration
+* cancellation intensity
+* replenishment rate
+* queue imbalance
+* order arrival rate
+* trade intensity
+
+---
+
+## 13.3 Derivative Features
+
+Research:
+
+* funding z-score
+* funding slope
+* OI change
+* price/OI interaction
+* basis
+* basis slope
+* liquidation intensity
+* liquidation imbalance
+* IV level
+* IV percentile
+* skew
+* term structure
+* gamma exposure
+
+---
+
+## 13.4 Cross-Market Features
+
+Examples:
+
+```text
+BTC spot vs BTC perpetual
+BTC vs ETH
+spot exchange A vs B
+futures A vs B
+funding A vs B
+stablecoin A vs stablecoin B
+crypto vs macro
+```
+
+Macro variables should be aligned by **actual information availability**, not simply calendar date.
+
+---
+
+# 14. Feature Leakage
+
+Leakage examples:
+
+### Future normalization
+
+Using:
+
+$$
+\mu_{1:T}
+$$
+
+to normalize data at time \(t<T\).
+
+Correct:
+
+$$
+\mu_{1:t}
+$$
+
+or an appropriate rolling window.
+
+### Future OHLC
+
+Constructing a feature using a candle's final high/low before that candle has completed.
+
+### Future funding
+
+Using a funding settlement that was not yet known.
+
+### Future option surface
+
+Using a later option quote to reconstruct an earlier surface.
+
+### Universe leakage
+
+Selecting today's liquid coins and testing them as if they were known historically.
+
+### Delisting leakage
+
+Removing failed assets from the historical universe.
+
+---
+
+# 15. Regime Detection
+
+## 15.1 Regime Dimensions
+
+A regime can be defined by:
+
+* volatility
+* trend
+* liquidity
+* correlation
+* funding
+* basis
+* macro environment
+* order-flow toxicity
+
+---
+
+## 15.2 Clustering
+
+Potential algorithms:
+
+* K-means
+* Gaussian mixture models
+* hierarchical clustering
+* DBSCAN
+* spectral clustering
+
+Features should be normalized and evaluated for temporal stability.
+
+---
+
+## 15.3 HMM Regimes
+
+Potential latent states:
+
+$$
+S_t\in\{1,\ldots,K\}
+$$
+
+with:
+
+$$
+P(S_t|S_{t-1})
+$$
+
+and:
+
+$$
+P(X_t|S_t)
+$$
+
+Use regime probabilities rather than blindly assigning hard labels when appropriate.
+
+---
+
+## 15.4 Change-Point Detection
+
+Useful methods:
+
+* CUSUM
+* PELT
+* Bayesian change points
+* binary segmentation
+* sequential likelihood-ratio methods
+
+---
+
+## 15.5 Regime Failure
+
+Regimes can fail because:
+
+* states are not stationary
+* number of states is misspecified
+* features change meaning
+* historical regimes are not representative
+* model labels are unstable
+
+---
+
+# 16. Risk Engineering
+
+## 16.1 Position Sizing
+
+### Fixed Fraction
+
+$$
+Position_t
+=
+Capital_t
+\times
+f
+$$
+
+### Volatility Scaling
+
+$$
+w_t
+\propto
+\frac{\sigma_{target}}
+{\hat\sigma_t}
+$$
+
+### Kelly
+
+For a simplified binary gamble:
+
+$$
+f^*=
+\frac{bp-q}{b}
+$$
+
+where:
+
+* \(b\) = net odds
+* \(p\) = probability of win
+* \(q=1-p\)
+
+For continuous portfolios, Kelly becomes an optimization problem involving expected returns and covariance.
+
+Full Kelly is highly sensitive to estimation error.
+
+Fractional Kelly reduces theoretical growth-optimal exposure in exchange for lower estimation sensitivity.
+
+---
+
+# 17. Portfolio Construction
+
+## 17.1 Minimum Variance
+
+$$
+\min_w w^\top\Sigma w
+$$
+
+subject to portfolio constraints.
+
+---
+
+## 17.2 Risk Parity
+
+Seek allocations where risk contributions are balanced.
+
+Portfolio marginal contribution:
+
+$$
+MRC_i=
+\frac{\partial\sigma_p}
+{\partial w_i}
+$$
+
+Risk contribution:
+
+$$
+RC_i=w_iMRC_i
+$$
+
+---
+
+## 17.3 Equal Risk Contribution
+
+Target:
+
+$$
+RC_i\approx RC_j
+$$
+
+for desired assets.
+
+---
+
+## 17.4 Maximum Diversification
+
+Optimize diversification ratio:
+
+$$
+DR=
+\frac{w^\top\sigma}
+{\sqrt{w^\top\Sigma w}}
+$$
+
+---
+
+## 17.5 Covariance Shrinkage
+
+Sample covariance matrices can become unstable when:
+
+$$
+N_{assets}
+\approx
+N_{observations}
+$$
+
+or when assets are highly correlated.
+
+Ledoit-Wolf shrinkage is an important baseline.
+
+---
+
+## 17.6 PCA
+
+PCA decomposes covariance structure:
+
+$$
+\Sigma=V\Lambda V^\top
+$$
+
+Useful for:
+
+* factor identification
+* dimensionality reduction
+* correlation risk
+* portfolio stress
+
+---
+
+## 17.7 Hierarchical Risk Parity
+
+Uses:
+
+```text
+correlation
+→ distance
+→ hierarchical clustering
+→ recursive allocation
+```
+
+Useful when covariance inversion is unstable.
+
+---
+
+# 18. Risk Metrics
+
+## Sharpe
+
+$$
+Sharpe=
+\frac{E[R_p-R_f]}
+{\sigma_p}
+$$
+
+For crypto, \(R_f\) and annualization conventions must be explicitly defined.
+
+---
+
+## Sortino
+
+Uses downside deviation rather than total volatility.
+
+---
+
+## Calmar
+
+$$
+Calmar=
+\frac{AnnualizedReturn}
+{MaximumDrawdown}
+$$
+
+---
+
+## Maximum Drawdown
+
+$$
+MDD=
+\max_t
+\left(
+\frac{Peak_t-Trough_t}
+{Peak_t}
+\right)
+$$
+
+---
+
+## VaR
+
+For confidence level \(\alpha\):
+
+$$
+VaR_\alpha
+=
+-\inf\{x:F_L(x)\ge\alpha\}
+$$
+
+Sign conventions must be documented.
+
+---
+
+## Expected Shortfall
+
+$$
+ES_\alpha
+=
+E[L|L\ge VaR_\alpha]
+$$
+
+Expected Shortfall is generally more informative for tail loss than VaR alone.
+
+---
+
+# 19. Stress Testing
+
+## Historical
+
+Replay historical periods such as:
+
+* extreme volatility
+* liquidity shocks
+* major liquidation events
+* exchange outages
+* stablecoin stress
+
+## Hypothetical
+
+Construct:
+
+```text
+volatility × 3
+spread × 5
+depth / 5
+correlation → 1
+funding shock
+execution latency
+exchange unavailable
+```
+
+Do not assume arbitrary scenario multipliers are universal truths; document them as scenario assumptions.
+
+---
+
+# 20. Backtesting Science
+
+## 20.1 Vectorized Backtesting
+
+Advantages:
+
+* fast
+* simple
+* useful for exploratory research
+
+Limitations:
+
+* poor order-level realism
+* partial fills difficult
+* queue dynamics difficult
+* event sequencing simplified
+
+---
+
+## 20.2 Event-Driven Backtesting
+
+Represents:
+
+```text
+market event
+→ strategy observation
+→ decision
+→ order
+→ exchange simulation
+→ fill
+→ portfolio state
+```
+
+Better suited to:
+
+* execution research
+* order-book strategies
+* latency
+* partial fills
+
+---
+
+## 20.3 Order-Book Replay
+
+Required when research depends on:
+
+* queue position
+* microprice
+* L2 imbalance
+* spread
+* fill probability
+* cancellation
+* book dynamics
+
+A valid replay engine must reconstruct state correctly.
+
+---
+
+# 21. Backtest Biases
+
+## Look-Ahead Bias
+
+Information becomes available to the strategy before it existed historically.
+
+## Survivorship Bias
+
+Failed assets disappear from the dataset.
+
+## Selection Bias
+
+Only successful strategies or assets are reported.
+
+## Data Snooping
+
+Repeated experimentation discovers relationships by chance.
+
+## Overfitting
+
+Model captures historical noise rather than persistent structure.
+
+## Hindsight Bias
+
+Features or events are defined using knowledge unavailable at the time.
+
+## Label Leakage
+
+Prediction target leaks into features.
+
+## Rebalance Timing Leakage
+
+Portfolio weights are computed using data after the supposed execution time.
+
+---
+
+# 22. Transaction Cost Analysis
+
+Total implementation cost:
+
+$$
+TC=
+Fees+
+SpreadCost+
+Slippage+
+Impact+
+LatencyCost+
+Funding+
+OtherCosts
+$$
+
+---
+
+## 22.1 Explicit Fees
+
+Track:
+
+* maker fee
+* taker fee
+* tier
+* rebates
+* funding
+* borrow
+* settlement
+
+---
+
+## 22.2 Spread Cost
+
+For an aggressive buy:
+
+$$
+SpreadCost
+\approx
+ExecutionPrice-MidPrice
+$$
+
+For sells, reverse the sign convention consistently.
+
+---
+
+## 22.3 Implementation Shortfall
+
+Conceptually:
+
+$$
+IS=
+DecisionPrice
+-
+ActualExecutionPrice
+$$
+
+adjusted for direction and benchmark definition.
+
+---
+
+## 22.4 VWAP
+
+$$
+VWAP=
+\frac{\sum_iP_iV_i}
+{\sum_iV_i}
+$$
+
+---
+
+## 22.5 TWAP
+
+Time-weighted execution benchmark.
+
+---
+
+## 22.6 POV
+
+Percentage-of-volume execution:
+
+$$
+Q_t=
+p\times MarketVolume_t
+$$
+
+The participation rate should be empirically evaluated against liquidity and impact.
+
+---
+
+# 23. Market Impact
+
+A useful decomposition:
+
+```text
+temporary impact
++
+permanent impact
+```
+
+A simplified linear impact model:
+
+$$
+Cost(q)=\eta q
+$$
+
+but empirical impact often behaves nonlinearly.
+
+A widely studied empirical relationship is a square-root-type relation between market impact and participation/volume scale.
+
+Do not hard-code impact coefficients without market-specific calibration.
+
+---
+
+# 24. Almgren-Chriss
+
+Almgren and Chriss formulate execution as a trade-off between:
+
+```text
+expected transaction cost
+```
+
+and:
+
+```text
+execution risk
+```
+
+The framework incorporates temporary and permanent impact.
+
+Primary source:
+
+* Robert Almgren & Neil Chriss, **Optimal Execution of Portfolio Transactions**, 2001:
+  https://doi.org/10.21314/JOR.2001.041
+
+---
+
+# 25. Execution Engineering
+
+## Required research components
+
+### Order state machine
+
+```text
+NEW
+→ ACKNOWLEDGED
+→ PARTIALLY_FILLED
+→ FILLED
+```
+
+with failure branches:
+
+```text
+REJECTED
+CANCELED
+EXPIRED
+UNKNOWN
+```
+
+### Failure cases
+
+* network disconnect
+* stale order
+* duplicate message
+* missing execution report
+* exchange outage
+* partial fill
+* cancel race
+* sequence gap
+* reconnect
+* symbol change
+
+---
+
+# 26. Smart Order Routing
+
+Optimization dimensions:
+
+* fee
+* spread
+* depth
+* latency
+* expected fill
+* market impact
+* exchange risk
+* inventory
+* transfer constraints
+
+Routing should optimize **net executable value**, not displayed price alone.
+
+---
+
+# 27. Machine Learning
+
+## 27.1 Baselines First
+
+Before ML:
+
+1. naive baseline
+2. historical mean
+3. momentum baseline
+4. linear regression
+5. logistic regression
+6. regularized linear model
+
+Only then compare:
+
+* random forest
+* gradient boosting
+* XGBoost
+* LightGBM
+* CatBoost
+* neural networks
+
+---
+
+## 27.2 Regression
+
+$$
+y=X\beta+\epsilon
+$$
+
+Use cases:
+
+* return prediction
+* volatility prediction
+* spread prediction
+* impact prediction
+
+---
+
+## 27.3 Logistic Regression
+
+$$
+P(Y=1|X)
+=
+\sigma(X\beta)
+$$
+
+Useful for:
+
+* directional classification
+* event probability
+* fill probability
+
+---
+
+## 27.4 Tree Models
+
+Advantages:
+
+* nonlinear interactions
+* missing values depending on implementation
+* less preprocessing
+* strong tabular baseline
+
+Risks:
+
+* overfitting
+* temporal leakage
+* unstable feature importance
+* regime dependence
+
+---
+
+## 27.5 Gradient Boosting
+
+Research:
+
+* XGBoost
+* LightGBM
+* CatBoost
+
+Official resources:
+
+* XGBoost: https://xgboost.readthedocs.io/
+* LightGBM: https://lightgbm.readthedocs.io/
+* CatBoost: https://catboost.ai/docs/
+
+---
+
+## 27.6 Deep Learning
+
+Research:
+
+* MLP
+* CNN
+* LSTM
+* GRU
+* Transformer
+* temporal convolution
+* sequence-to-sequence models
+
+Deep models should only be introduced when:
+
+```text
+data volume
++
+signal complexity
++
+validation quality
+```
+
+justify the additional degrees of freedom.
+
+---
+
+# 28. ML Target Construction
+
+Potential targets:
+
+### Future return
+
+$$
+y_t=
+\log(P_{t+h}/P_t)
+$$
+
+### Volatility
+
+$$
+y_t=RV_{t,t+h}
+$$
+
+### Direction
+
+$$
+y_t=
+1[
+R_{t,t+h}>0
+]
+$$
+
+### Triple-barrier labels
+
+Use:
+
+* upper barrier
+* lower barrier
+* time barrier
+
+But the barriers themselves must be constructed without future leakage.
+
+---
+
+# 29. ML Calibration
+
+A model can have good ranking ability but poor probabilities.
+
+Research:
+
+* calibration curves
+* Brier score
+* log loss
+* isotonic regression
+* Platt scaling
+* reliability diagrams
+
+---
+
+# 30. SHAP / Feature Importance
+
+Use feature importance to investigate:
+
+```text
+What does the model appear to use?
+```
+
+not:
+
+```text
+What caused the market?
+```
+
+Feature importance can be unstable under:
+
+* correlated variables
+* regime changes
+* feature leakage
+* sampling changes
+
+---
+
+# 31. Concept Drift
+
+A model trained on:
+
+```text
+2021–2023
+```
+
+may face different:
+
+```text
+2024–2026
+```
+
+market structure.
+
+Monitor:
+
+* feature distributions
+* prediction distributions
+* calibration
+* residuals
+* conditional performance
+* turnover
+* liquidity
+* model coefficients
+
+---
+
+# 32. Reinforcement Learning
+
+## MDP
+
+$$
+(S,A,P,R,\gamma)
+$$
+
+where:
+
+* \(S\) = states
+* \(A\) = actions
+* \(P\) = transition dynamics
+* \(R\) = reward
+* \(\gamma\) = discount factor
+
+---
+
+## Q-learning
+
+$$
+Q(s,a)
+\leftarrow
+Q(s,a)
++
+\alpha[
+r+
+\gamma\max_{a'}Q(s',a')
+-Q(s,a)
+]
+$$
+
+---
+
+## PPO
+
+Policy-gradient method with clipped objectives.
+
+## SAC
+
+Entropy-regularized actor-critic method.
+
+## Offline RL
+
+Learns from historical trajectories without interacting with the live environment.
+
+### Why RL can fail in markets
+
+* nonstationary environment
+* reward misspecification
+* sparse rewards
+* simulator mismatch
+* unrealistic execution
+* historical-policy bias
+* distribution shift
+* catastrophic exploration
+* transaction costs
+
+RL is not automatically superior to supervised learning or statistical models.
+
+---
+
+# 33. HFT Research
+
+## Core variables
+
+* latency
+* throughput
+* queue position
+* event intensity
+* message rate
+* fill probability
+* adverse selection
+* cancellation
+* spread
+* inventory
+
+---
+
+## Event-time vs Clock-time
+
+Clock time:
+
+```text
+10:00
+10:01
+10:02
+```
+
+Event time:
+
+```text
+event 1
+event 2
+event 3
+...
+```
+
+For order-book research, event-time sampling can reveal structure hidden by fixed time bars.
+
+---
+
+# 34. Market Making
+
+## Avellaneda-Stoikov Framework
+
+A canonical continuous-time market-making model studies:
+
+* inventory
+* volatility
+* order arrival
+* optimal bid/ask placement
+
+Conceptually:
+
+```text
+fair value
++
+inventory penalty
++
+volatility
++
+fill intensity
+→
+quote placement
+```
+
+Academic models are simplified abstractions.
+
+Real crypto market making additionally faces:
+
+* queue competition
+* toxic flow
+* latency
+* exchange outages
+* maker/taker changes
+* rebates
+* fragmented liquidity
+* liquidation events
+* inventory transfer constraints
+
+---
+
+# 35. Alternative Data
+
+## On-Chain
+
+Potential variables:
+
+* active addresses
+* transaction count
+* fees
+* transfer volume
+* exchange flows
+* holder concentration
+* whale transfers
+* stablecoin supply
+* stablecoin transfers
+* staking activity
+* validator activity
+* network utilization
+
+---
+
+## Social
+
+Potential sources:
+
+* sentiment
+* message volume
+* engagement
+* author quality
+* bot probability
+* topic clusters
+
+Important:
+
+```text
+message timestamp
+≠
+information timestamp
+```
+
+---
+
+## News
+
+Research:
+
+* publication timestamp
+* first publication
+* revision timestamp
+* source quality
+* duplicate stories
+* headline/body sentiment
+* entity resolution
+
+---
+
+# 36. Data Engineering
+
+## 36.1 Institutional Data Layers
+
+```text
+/raw
+    exchange-native immutable data
+
+/normalized
+    standardized schemas
+
+/reference
+    symbols, instruments, calendars, metadata
+
+/features
+    derived features
+
+/labels
+    prediction targets
+
+/research
+    experiment datasets
+
+/backtests
+    immutable experiment outputs
+
+/models
+    model artifacts
+
+/reports
+    research results
+```
+
+---
+
+# 37. Point-in-Time Data
+
+Every record should conceptually have:
+
+```text
+event_time
+ingestion_time
+availability_time
+```
+
+The critical question is:
+
+> When could the research process actually have known this information?
+
+---
+
+# 38. Event Time vs Processing Time
+
+### Event time
+
+When the market event occurred.
+
+### Processing time
+
+When your infrastructure received/processed it.
+
+### Availability time
+
+When it became usable by the strategy.
+
+These can differ due to:
+
+* network latency
+* exchange sequencing
+* API delays
+* batch publication
+* data vendor processing
+
+---
+
+# 39. Data Quality
+
+Every ingestion pipeline should test:
+
+### Timestamps
+
+* timezone
+* monotonicity
+* future timestamps
+* duplicate timestamps
+* clock drift
+
+### Market data
+
+* negative prices
+* zero prices
+* crossed books
+* locked books
+* impossible quantities
+* duplicate trades
+* sequence gaps
+* stale quotes
+
+### Contracts
+
+* symbol changes
+* expiry
+* delisting
+* contract multiplier
+* inverse vs linear
+* quote currency
+* settlement asset
+
+---
+
+# 40. Parquet / Arrow / DuckDB / Polars
+
+## Parquet
+
+Columnar storage suitable for analytical datasets.
+
+Polars documents Parquet support and columnar storage:
+
+https://docs.pola.rs/user-guide/io/parquet/
+
+## DuckDB
+
+DuckDB can query Parquet directly and supports filter/projection pushdown.
+
+Source:
+
+https://duckdb.org/docs/lts/data/parquet/overview
+
+## Polars
+
+Useful for:
+
+* lazy execution
+* columnar processing
+* Parquet
+* Arrow
+* cloud storage
+* large datasets
+
+Sources:
+
+* https://docs.pola.rs/
+* https://docs.pola.rs/user-guide/lazy/using/
+* https://docs.pola.rs/user-guide/io/cloud-storage/
+
+---
+
+# 41. Data Versioning
+
+Track:
+
+* source
+* extraction timestamp
+* schema version
+* parser version
+* normalization version
+* checksum
+* vendor revision
+* missing intervals
+* known incidents
+
+A backtest should be reproducible from a versioned dataset.
+
+---
+
+# 42. Historical Crypto Data Sources
+
+## Tardis
+
+High-granularity crypto market data provider.
+
+Documented data includes:
+
+* trades
+* L2 order-book updates
+* order-book snapshots
+* funding
+* open interest
+* liquidations
+* options
+* quotes
+* book tickers
+* derivative data
+
+Tardis states that it provides historical and real-time data across 50+ exchanges and supports time-machine replay.
+
+Sources:
+
+* https://docs.tardis.dev/
+* https://docs.tardis.dev/faq/general
+* https://docs.tardis.dev/downloadable-csv-files/overview
+* https://docs.tardis.dev/api/http-api-reference
+
+**Cost:** 🔴 Primarily paid, with documented free sample/historical access mechanisms.
+
+---
+
+## Coin Metrics
+
+Coverage includes:
+
+* network data
+* market data
+* index data
+* reference data
+
+Official documentation distinguishes market and network datasets.
+
+Sources:
+
+* https://docs.coinmetrics.io/getting-started
+* https://docs.coinmetrics.io/market-data
+
+**Cost:** 🟡/🔴 Depending on product and access tier.
+
+---
+
+## CoinGecko
+
+Useful primarily for:
+
+* asset metadata
+* market data
+* prices
+* market capitalization
+* historical market information
+
+Official API documentation:
+
+https://docs.coingecko.com/
+
+**Cost:** 🟡 Freemium / plan-dependent.
+
+---
+
+## Exchange-Native Data
+
+For microstructure research, exchange-native data should generally be preferred where sufficient historical depth is available.
+
+Primary venues to investigate:
+
+* Binance
+* Bybit
+* Deribit
+* OKX
+* Coinbase
+* Kraken
+* BitMEX
+* other legitimate venues
+
+Always verify historical availability before designing a research project around a specific field.
+
+---
+
+# 43. Data Source Selection Matrix
+
+| Research              | Minimum useful data                          |
+| --------------------- | -------------------------------------------- |
+| Daily factor research | OHLCV                                        |
+| Intraday momentum     | trades/OHLCV                                 |
+| Order-flow            | trades + aggressor direction                 |
+| OFI                   | L2/book updates                              |
+| Queue models          | L2/L3 + sequence data                        |
+| Market making         | L2/L3 + trades                               |
+| Funding research      | funding history                              |
+| Basis                 | synchronized spot + futures                  |
+| Liquidation research  | liquidation feed                             |
+| Options               | option chain                                 |
+| IV surface            | option prices + contract metadata            |
+| GEX                   | option OI + Greeks + positioning assumptions |
+| Cross-exchange        | synchronized multi-venue data                |
+| On-chain              | point-in-time blockchain data                |
+| Sentiment             | timestamped historical archive               |
+
+---
+
+# 44. Open-Source Quant Ecosystem
+
+## Backtesting
+
+### Backtrader
+
+https://github.com/mementum/backtrader
+
+Purpose:
+
+* event-driven strategy research
+* portfolio simulation
+
+Caution:
+
+* historical execution realism depends on implementation.
+
+### vectorbt
+
+https://vectorbt.dev/
+
+https://github.com/polakowo/vectorbt
+
+Purpose:
+
+* vectorized research
+* parameter sweeps
+* portfolio analysis
+
+Strength:
+
+* very fast exploratory research.
+
+Weakness:
+
+* high-frequency execution realism still requires careful modelling.
+
+### Backtesting.py
+
+https://kernc.github.io/backtesting.py/
+
+https://github.com/kernc/backtesting.py
+
+Purpose:
+
+* lightweight strategy research.
+
+### LEAN / QuantConnect
+
+https://www.lean.io/
+
+https://github.com/QuantConnect/Lean
+
+Purpose:
+
+* research and algorithmic trading engine.
+
+---
+
+# 45. Portfolio Libraries
+
+## PyPortfolioOpt
+
+https://pyportfolioopt.readthedocs.io/
+
+https://github.com/robertmartin8/PyPortfolioOpt
+
+Supports research around:
+
+* efficient frontier
+* expected returns
+* covariance
+* shrinkage
+* risk models
+* portfolio optimization
+
+---
+
+# 46. Statistical Libraries
+
+## statsmodels
+
+https://www.statsmodels.org/
+
+Research:
+
+* regression
+* time series
+* statistical tests
+* state-space
+* VAR
+* VECM
+* cointegration
+
+## SciPy
+
+https://docs.scipy.org/doc/scipy/
+
+Research:
+
+* distributions
+* optimization
+* statistics
+* numerical methods
+* bootstrap
+* hypothesis testing
+
+## arch
+
+https://arch.readthedocs.io/
+
+Research:
+
+* GARCH
+* volatility
+* bootstrap
+* unit-root testing
+* cointegration
+* multiple comparisons
+
+---
+
+# 47. ML Libraries
+
+| Library      | Use                         |
+| ------------ | --------------------------- |
+| scikit-learn | Classical ML                |
+| XGBoost      | Gradient boosting           |
+| LightGBM     | Gradient boosting           |
+| CatBoost     | Gradient boosting           |
+| PyTorch      | Deep learning               |
+| TensorFlow   | Deep learning               |
+| Optuna       | Hyperparameter optimization |
+| MLflow       | Experiment/model tracking   |
+
+Sources:
+
+* https://scikit-learn.org/
+* https://xgboost.readthedocs.io/
+* https://lightgbm.readthedocs.io/
+* https://catboost.ai/docs/
+* https://pytorch.org/docs/
+* https://www.tensorflow.org/
+* https://optuna.readthedocs.io/
+* https://mlflow.org/docs/latest/
+
+---
+
+# 48. Experiment Management
+
+Every experiment should record:
+
+```text
+experiment_id
+dataset_version
+feature_version
+label_version
+universe
+train_period
+validation_period
+test_period
+model
+hyperparameters
+transaction-cost model
+random seed
+code version
+results
+failure notes
+```
+
+Do not rely on notebook state as the source of truth.
+
+---
+
+# 49. Advanced Validation
+
+## 49.1 Train / Test
+
+Basic chronological split:
+
+```text
+TRAIN | VALIDATION | TEST
+```
+
+Never randomly shuffle ordinary financial time series unless the statistical design specifically justifies it.
+
+---
+
+## 49.2 Walk-Forward
+
+Example:
+
+```text
+Train → Test
+     ↓
+Shift
+     ↓
+Train → Test
+     ↓
+Shift
+```
+
+Benefits:
+
+* simulates research deployment
+* exposes parameter drift
+* evaluates multiple regimes
+
+---
+
+## 49.3 Expanding Window
+
+```text
+Train 1 → Test 1
+Train 1+2 → Test 2
+Train 1+2+3 → Test 3
+```
+
+Useful when old data remains informative.
+
+---
+
+## 49.4 Rolling Window
+
+```text
+Train [t-n,t]
+Test  [t,t+h]
+```
+
+Useful when older observations may become less relevant.
+
+---
+
+# 50. Purged Cross-Validation
+
+Standard CV can leak information when labels overlap.
+
+Example:
+
+```text
+Feature at t
+Label spans t → t+h
+```
+
+If another training observation overlaps that label period, information can leak.
+
+Purging removes overlapping observations.
+
+---
+
+# 51. Embargo
+
+After a training period, an embargo excludes observations immediately adjacent to the validation/test interval.
+
+This reduces leakage through temporal dependence.
+
+---
+
+# 52. Combinatorial Purged Cross-Validation
+
+CPCV evaluates multiple combinations of temporal groups while preserving:
+
+* purging
+* embargo
+* temporal structure
+
+Useful for estimating distributions of out-of-sample performance rather than relying on one split.
+
+---
+
+# 53. Probability of Backtest Overfitting
+
+Bailey et al. developed the Probability of Backtest Overfitting framework for evaluating whether the selected strategy may have benefited from excessive model selection.
+
+Use when:
+
+* many strategies tested
+* many parameter sets tested
+* many features tested
+* only the best result is reported
+
+---
+
+# 54. Deflated Sharpe Ratio
+
+Bailey and López de Prado introduced DSR to adjust Sharpe interpretation for:
+
+* multiple testing
+* non-normality
+* selection bias
+
+Primary sources:
+
+* https://doi.org/10.3905/jpm.2014.40.5.094
+* https://doi.org/10.2139/ssrn.2460551
+
+---
+
+# 55. White's Reality Check
+
+Purpose:
+
+Test whether apparent superior performance survives data-snooping effects across a collection of candidate models.
+
+Research:
+
+* bootstrap construction
+* null of no superior predictive ability
+* dependence across candidate models
+
+---
+
+# 56. Hansen SPA
+
+Superior Predictive Ability test improves on aspects of earlier data-snooping procedures.
+
+Research:
+
+* White's Reality Check
+* Hansen SPA
+* Model Confidence Set
+
+---
+
+# 57. Monte Carlo
+
+## Trade Bootstrap
+
+Resample trade outcomes to estimate:
+
+* drawdown
+* terminal wealth
+* losing streak
+* Sharpe distribution
+
+But iid resampling can destroy temporal dependence.
+
+---
+
+## Block Bootstrap
+
+Preserves local dependence.
+
+---
+
+## Path Simulation
+
+Simulate:
+
+$$
+P_{t+1}
+=
+P_t e^{\mu_t+\sigma_t\epsilon_t}
+$$
+
+using appropriate stochastic assumptions.
+
+---
+
+## Parameter Uncertainty
+
+Do not simulate only:
+
+```text
+estimated parameter = truth
+```
+
+Instead investigate uncertainty around:
+
+* expected return
+* volatility
+* correlation
+* impact
+* fill probability
+
+---
+
+# 58. Strategy Research Template
+
+For every future strategy hypothesis use:
+
+```text
+1. Hypothesis
+2. Economic mechanism
+3. Observable variables
+4. Data source
+5. Point-in-time availability
+6. Mathematical definition
+7. Feature construction
+8. Label construction
+9. Baseline
+10. In-sample analysis
+11. Out-of-sample design
+12. Costs
+13. Liquidity
+14. Capacity
+15. Robustness
+16. Regime analysis
+17. Multiple-testing accounting
+18. Risk analysis
+19. Execution model
+20. Failure modes
+21. Monitoring plan
+```
+
+---
+
+# 59. Concept → Data → Model → Signal → Validation → Failure → Risk
+
+Every research topic should eventually become:
+
+| Stage      | Question                                           |
+| ---------- | -------------------------------------------------- |
+| Concept    | What economic/statistical object is being studied? |
+| Data       | What observations measure it?                      |
+| Model      | What mathematical model describes it?              |
+| Feature    | What point-in-time variable represents it?         |
+| Signal     | How is conditional information extracted?          |
+| Validation | Does the relationship survive OOS tests?           |
+| Failure    | When does the relationship disappear?              |
+| Risk       | What limits exposure when it fails?                |
+
+---
+
+# 60. Research Failure Modes
+
+## 60.1 Overfitting
+
+**Cause:** excessive model flexibility.
+
+**Detection:**
+
+* poor OOS performance
+* unstable parameters
+* large train/test gap
+
+**Prevention:**
+
+* simpler models
+* stronger validation
+* fewer degrees of freedom
+* pre-registered hypotheses
+
+**Monitoring:**
+
+* rolling performance
+* parameter drift
+* feature importance
+
+---
+
+## 60.2 Leakage
+
+**Cause:** future information enters training/features.
+
+**Detection:**
+
+* suspiciously high performance
+* impossible predictive power
+* temporal audit
+
+**Prevention:**
+
+* availability timestamps
+* point-in-time joins
+* strict feature pipelines
+
+---
+
+## 60.3 Regime Change
+
+**Cause:** market mechanism changes.
+
+**Detection:**
+
+* parameter instability
+* distribution shift
+* declining calibration
+
+**Prevention:**
+
+* regime-aware research
+* adaptive models
+* conservative assumptions
+
+---
+
+## 60.4 Liquidity Collapse
+
+**Cause:** depth disappears.
+
+**Detection:**
+
+* spread widening
+* depth decline
+* impact increase
+
+**Prevention:**
+
+* liquidity limits
+* participation limits
+* execution throttling
+
+---
+
+## 60.5 Crowding
+
+**Cause:** many participants exploit similar information.
+
+**Detection:**
+
+* alpha decay
+* increased impact
+* correlation with known strategies
+
+**Prevention:**
+
+* diversify signals
+* capacity estimation
+* execution research
+
+---
+
+## 60.6 Model Drift
+
+**Cause:** data-generating process changes.
+
+**Detection:**
+
+* feature PSI/distribution changes
+* prediction drift
+* residual drift
+
+---
+
+## 60.7 Exchange Risk
+
+**Cause:**
+
+* outage
+* API failure
+* liquidation engine behavior
+* withdrawal restrictions
+* data interruption
+
+**Controls:**
+
+* venue limits
+* independent reconciliation
+* kill switches
+* redundant market data
+
+---
+
+# 61. Data Quality Checklist
+
+Before research:
+
+* [ ] timestamps validated
+* [ ] UTC normalization
+* [ ] exchange timezone documented
+* [ ] duplicates removed or explained
+* [ ] sequence gaps detected
+* [ ] outliers investigated
+* [ ] bad ticks identified
+* [ ] crossed books identified
+* [ ] stale quotes identified
+* [ ] exchange downtime documented
+* [ ] symbol mappings versioned
+* [ ] contract changes documented
+* [ ] expiry dates documented
+* [ ] delistings preserved
+* [ ] funding timestamps validated
+* [ ] option expiries validated
+* [ ] historical availability verified
+* [ ] point-in-time constraints enforced
+* [ ] survivorship bias checked
+* [ ] look-ahead checked
+
+---
+
+# 62. Exchange Data Validation
+
+For L2/L3 data:
+
+```text
+Snapshot
+   ↓
+Incremental updates
+   ↓
+Sequence validation
+   ↓
+Book reconstruction
+   ↓
+Cross-check against exchange BBO
+   ↓
+Gap detection
+```
+
+A single missing sequence event can invalidate a reconstructed order book unless the book is correctly resynchronized.
+
+---
+
+# 63. Research Scorecard
+
+Do not use a universal arbitrary numeric score.
+
+Instead classify each dimension as:
+
+```text
+Strong evidence
+Moderate evidence
+Weak evidence
+Unknown
+Contradictory
+Not applicable
+```
+
+Evaluate:
+
+### Data
+
+* source quality
+* completeness
+* timestamp integrity
+* point-in-time correctness
+
+### Economics
+
+* plausible mechanism
+* independent rationale
+* relation to market structure
+
+### Statistics
+
+* effect size
+* uncertainty
+* robustness
+* multiple-testing adjustment
+
+### Out-of-Sample
+
+* chronological OOS
+* walk-forward
+* regime coverage
+
+### Execution
+
+* liquidity
+* spread
+* impact
+* latency
+* fill probability
+
+### Risk
+
+* drawdown
+* tail loss
+* concentration
+* leverage
+* liquidation
+
+### Stability
+
+* parameter sensitivity
+* regime stability
+* universe stability
+* feature stability
+
+### Operations
+
+* data failure
+* exchange failure
+* model failure
+* reconciliation
+
+---
+
+# 64. Institutional Research Pipeline
+
+```text
+RAW DATA
+   ↓
+Immutable Storage
+   ↓
+Schema Validation
+   ↓
+Timestamp / Sequence Validation
+   ↓
+Normalization
+   ↓
+Reference Data Join
+   ↓
+Point-in-Time Enforcement
+   ↓
+Feature Store
+   ↓
+Research Dataset
+   ↓
+Hypothesis
+   ↓
+Exploratory Analysis
+   ↓
+Statistical Test
+   ↓
+Signal Definition
+   ↓
+Baseline
+   ↓
+Cost-Aware Backtest
+   ↓
+Walk Forward
+   ↓
+Purged Validation
+   ↓
+Monte Carlo
+   ↓
+Stress Testing
+   ↓
+Multiple-Testing Adjustment
+   ↓
+Risk Analysis
+   ↓
+Execution Simulation
+   ↓
+Paper Trading
+   ↓
+Production Review
+```
+
+---
+
+# 65. Production Readiness Gate
+
+A research result should not progress merely because:
+
+```text
+backtest return is high
+```
+
+Required evidence:
+
+* data integrity
+* economic rationale
+* reproducibility
+* OOS evidence
+* transaction-cost survival
+* liquidity analysis
+* robustness
+* regime analysis
+* risk limits
+* operational controls
+* monitoring
+* failure response
+
+---
+
+# 66. Research Notebook Standard
+
+Every notebook should begin with:
+
+```text
+Research ID:
+Hypothesis:
+Author:
+Date:
+Dataset version:
+Universe:
+Frequency:
+Availability convention:
+Train period:
+Validation period:
+Test period:
+Transaction-cost model:
+Execution model:
+Random seed:
+Software environment:
+```
+
+Every notebook should end with:
+
+```text
+Conclusion:
+Evidence:
+Counter-evidence:
+Failure modes:
+Known limitations:
+Next research question:
+```
+
+---
+
+# 67. Recommended Research Repository
+
+```text
+crypto-quant/
+│
+├── data/
+│   ├── raw/
+│   ├── normalized/
+│   ├── reference/
+│   └── snapshots/
+│
+├── research/
+│   ├── microstructure/
+│   ├── derivatives/
+│   ├── factors/
+│   ├── stat_arb/
+│   ├── volatility/
+│   ├── ml/
+│   └── execution/
+│
+├── features/
+│
+├── labels/
+│
+├── backtests/
+│
+├── models/
+│
+├── reports/
+│
+├── validation/
+│
+├── configs/
+│
+├── tests/
+│
+└── docs/
+```
+
+---
+
+# 68. Academic Research Library
+
+## Market Microstructure
+
+### Cont, Kukanov & Stoikov
+
+**The Price Impact of Order Book Events**
+
+Authors:
+
+* Rama Cont
+* Arseniy Kukanov
+* Sasha Stoikov
+
+Year: 2010 working paper / subsequent publication
+
+Contribution:
+
+* order-flow imbalance
+* short-term price impact
+* relation between OFI and market depth
+
+URL:
+
+https://arxiv.org/abs/1011.6402
+
+---
+
+### Harris
+
+**Trading and Exchanges: Market Microstructure for Practitioners**
+
+Author:
+
+* Larry Harris
+
+Year: 2002
+
+Publisher:
+
+* Oxford University Press
+
+URL:
+
+https://doi.org/10.1093/oso/9780195144703.001.0001
+
+Useful for:
+
+* market structure
+* trading mechanisms
+* liquidity
+* market participants
+* execution
+
+---
+
+### Glosten & Milgrom
+
+**Bid, Ask and Transaction Prices in a Specialist Market with Heterogeneously Informed Traders**
+
+Authors:
+
+* Lawrence Glosten
+* Paul Milgrom
+
+Year: 1985
+
+Venue:
+
+* Journal of Financial Economics
+
+DOI:
+
+https://doi.org/10.1016/0304-405X(85)90044-3
+
+Useful for:
+
+* adverse selection
+* bid/ask spread
+* informed trading
+
+---
+
+### Kyle
+
+**Continuous Auctions and Insider Trading**
+
+Author:
+
+* Albert S. Kyle
+
+Year: 1985
+
+Venue:
+
+* Econometrica
+
+Useful for:
+
+* informed trading
+* price impact
+* Kyle's lambda
+
+---
+
+### Hasbrouck
+
+**Measuring the Information Content of Stock Trades**
+
+Author:
+
+* Joel Hasbrouck
+
+Year: 1991
+
+Venue:
+
+* Journal of Finance
+
+Useful for:
+
+* trade information
+* price discovery
+* microstructure VAR methods
+
+---
+
+### Amihud
+
+**Illiquidity and Stock Returns: Cross-Section and Time-Series Effects**
+
+Author:
+
+* Yakov Amihud
+
+Year: 2002
+
+Venue:
+
+* Journal of Financial Markets
+
+Useful for:
+
+* illiquidity
+* return/volume relationship
+
+---
+
+# 69. Execution Research
+
+## Almgren & Chriss
+
+**Optimal Execution of Portfolio Transactions**
+
+Authors:
+
+* Robert Almgren
+* Neil Chriss
+
+Year: 2001
+
+URL:
+
+https://doi.org/10.21314/JOR.2001.041
+
+Primary contribution:
+
+* execution-risk / transaction-cost tradeoff
+* temporary impact
+* permanent impact
+* optimal execution trajectories
+
+---
+
+# 70. Market Making
+
+## Avellaneda & Stoikov
+
+**High-frequency trading in a limit order book**
+
+Authors:
+
+* Marco Avellaneda
+* Sasha Stoikov
+
+Year: 2008
+
+Research topics:
+
+* inventory risk
+* quote placement
+* spread
+* fill intensity
+* stochastic control
+
+Useful starting point:
+
+https://www.researchgate.net/publication/24086205_High-frequency_trading_in_a_limit_order_book
+
+Prefer locating the journal/preprint version through the authors or institutional repositories before relying on secondary summaries.
+
+---
+
+# 71. Backtest Overfitting
+
+## Bailey et al.
+
+**The Probability of Backtest Overfitting**
+
+Authors:
+
+* David H. Bailey
+* Jonathan Borwein
+* Marcos López de Prado
+* Qiji Jim Zhu
+
+Research contribution:
+
+* backtest overfitting
+* combinatorial testing
+* selection bias
+
+Use this research when many candidate strategies have been tested.
+
+---
+
+## Bailey & López de Prado
+
+**The Deflated Sharpe Ratio: Correcting for Selection Bias, Backtest Overfitting, and Non-Normality**
+
+Year: 2014
+
+DOI:
+
+https://doi.org/10.3905/jpm.2014.40.5.094
+
+SSRN:
+
+https://doi.org/10.2139/ssrn.2460551
+
+Contribution:
+
+* multiple testing
+* selection bias
+* non-normality
+* Sharpe adjustment
+
+---
+
+# 72. Volatility Research
+
+## Andersen & Bollerslev
+
+Research program around:
+
+* realized volatility
+* high-frequency data
+* volatility forecasting
+* market microstructure noise
+
+---
+
+## Corsi
+
+**A Simple Approximate Long-Memory Model of Realized Volatility**
+
+Author:
+
+* Fulvio Corsi
+
+Year: 2009
+
+Contribution:
+
+* HAR-RV
+
+---
+
+## Realized Volatility Review
+
+**Forecasting realized volatility: A review**
+
+Venue:
+
+* Journal of the Korean Statistical Society
+
+DOI:
+
+https://doi.org/10.1016/j.jkss.2018.08.002
+
+Useful for:
+
+* RV
+* HAR
+* GARCH
+* stochastic volatility
+* jumps
+* microstructure noise
+* realized covariance
+
+---
+
+# 73. Portfolio Research
+
+## Markowitz
+
+**Portfolio Selection**
+
+Author:
+
+* Harry Markowitz
+
+Year: 1952
+
+Venue:
+
+* Journal of Finance
+
+Contribution:
+
+* mean-variance portfolio theory
+
+---
+
+## Ledoit & Wolf
+
+Research program around:
+
+* covariance shrinkage
+* high-dimensional covariance estimation
+* portfolio risk estimation
+
+Useful whenever:
+
+```text
+number of assets
+```
+
+is large relative to:
+
+```text
+number of independent observations
+```
+
+---
+
+## Fama & French
+
+**The Cross-Section of Expected Stock Returns**
+
+Year: 1992
+
+DOI:
+
+https://doi.org/10.1111/j.1540-6261.1992.tb04398.x
+
+Although developed for equities, the methodology is relevant as a framework for thinking about cross-sectional factor research.
+
+Do not assume equity factors automatically transfer to crypto.
+
+---
+
+# 74. Time-Series Research Library
+
+Priority topics:
+
+* Dickey-Fuller
+* Phillips-Perron
+* KPSS
+* Engle-Granger
+* Johansen
+* VAR
+* VECM
+* Kalman filtering
+* state-space models
+* Markov switching
+
+Practical implementation:
+
+* statsmodels: https://www.statsmodels.org/
+* arch: https://arch.readthedocs.io/
+
+---
+
+# 75. Options Research Library
+
+Research topics:
+
+* Black-Scholes
+* Merton
+* local volatility
+* stochastic volatility
+* implied volatility
+* volatility surface
+* volatility smile
+* skew
+* Greeks
+* gamma hedging
+* volatility arbitrage
+
+Primary academic starting points:
+
+* Black & Scholes, 1973
+* Merton, 1973
+* Dupire, 1994
+* Heston, 1993
+
+For crypto options, supplement academic models with exchange-specific contract specifications.
+
+---
+
+# 76. Data-Driven Options Research
+
+Required data:
+
+```text
+timestamp
+underlying
+strike
+expiry
+option type
+bid
+ask
+last
+volume
+open interest
+mark
+implied volatility
+Greeks
+index/underlying price
+```
+
+Derived:
+
+* IV surface
+* skew
+* term structure
+* realized/implied spread
+* gamma
+* vanna
+* charm
+* open-interest concentration
+
+---
+
+# 77. Crypto-Specific Research Questions
+
+A mature research program should investigate:
+
+### Market Structure
+
+* Which venue leads price discovery?
+* How stable is leadership?
+* How does leadership vary by volatility?
+* How quickly do cross-venue discrepancies close?
+
+### Derivatives
+
+* Does funding contain persistent information?
+* How does OI interact with price and volume?
+* What is the relation between liquidations and subsequent liquidity?
+* How stable is basis?
+
+### Microstructure
+
+* Does OFI predict mid-price changes after controlling for spread and depth?
+* Does predictive power decay with horizon?
+* How does queue imbalance interact with volatility?
+* How does adverse selection change during stress?
+
+### Execution
+
+* How does participation affect impact?
+* How does latency affect fill quality?
+* What fraction of theoretical alpha survives execution?
+
+### Risk
+
+* How does correlation behave during liquidation events?
+* How rapidly can liquidity disappear?
+* What is portfolio loss under simultaneous funding, spread and volatility shocks?
+
+---
+
+# 78. What Not to Assume
+
+Never assume:
+
+```text
+high OBI → price rises
+high funding → price falls
+high OI → bullish
+liquidations → reversal
+high GEX → price stays pinned
+cointegration → permanent relationship
+high Sharpe → robust strategy
+ML → better than linear models
+more data → better model
+more parameters → better fit
+backtest → evidence of live profitability
+```
+
+Each is a hypothesis requiring empirical validation.
+
+---
+
+# 79. Signal Research Standards
+
+A signal should have:
+
+### Definition
+
+Precisely reproducible mathematical formula.
+
+### Availability
+
+Exact timestamp when information became available.
+
+### Economic rationale
+
+Why should the relationship exist?
+
+### Statistical evidence
+
+Effect size, confidence intervals, robustness.
+
+### Economic evidence
+
+Does it survive costs?
+
+### Capacity
+
+How much capital can use it before impact destroys the edge?
+
+### Regime analysis
+
+When does it work and fail?
+
+### Stability
+
+Do small parameter changes preserve the effect?
+
+---
+
+# 80. Research Parameter Sensitivity
+
+Never report only:
+
+```text
+best parameter = X
+```
+
+Investigate:
+
+```text
+X-2
+X-1
+X
+X+1
+X+2
+```
+
+or continuous response surfaces.
+
+A robust relationship should generally not require one arbitrary parameter value.
+
+---
+
+# 81. Capacity Research
+
+Capacity depends on:
+
+* average volume
+* depth
+* spread
+* impact
+* participation rate
+* turnover
+* venue fragmentation
+* latency
+
+A simple framework:
+
+$$
+Capacity
+\approx
+\frac{AcceptableImpact}
+{ImpactPerUnitCapital}
+$$
+
+but actual capacity requires empirical execution simulation.
+
+---
+
+# 82. Liquidity-Adjusted Research
+
+Every backtest should optionally report:
+
+```text
+gross return
+fees
+spread
+slippage
+market impact
+funding
+net return
+```
+
+and:
+
+```text
+turnover
+average trade size
+participation
+depth consumed
+```
+
+---
+
+# 83. Execution-Aware Signal Decay
+
+Measure alpha at:
+
+```text
+0 ms
+10 ms
+50 ms
+100 ms
+500 ms
+1 s
+5 s
+30 s
+5 min
+1 h
+```
+
+only where the data frequency supports it.
+
+Purpose:
+
+> determine whether the signal survives realistic latency.
+
+---
+
+# 84. Market Impact Experiment
+
+For each candidate signal:
+
+```text
+order size
+→ simulated fill
+→ cost
+→ residual alpha
+```
+
+Evaluate multiple participation rates.
+
+Example dimensions:
+
+```text
+0.1% ADV
+0.5% ADV
+1% ADV
+2% ADV
+5% ADV
+```
+
+These are **research scenarios**, not universal execution thresholds.
+
+---
+
+# 85. Research Metrics Beyond Sharpe
+
+Always investigate:
+
+* mean return
+* median return
+* volatility
+* downside deviation
+* max drawdown
+* average drawdown
+* recovery time
+* tail loss
+* skew
+* kurtosis
+* hit rate
+* payoff ratio
+* turnover
+* capacity
+* exposure
+* beta
+* correlation
+* factor exposure
+* liquidity dependence
+* regime dependence
+
+---
+
+# 86. Performance Attribution
+
+Decompose portfolio P&L into:
+
+```text
+alpha
++
+market beta
++
+factor exposures
++
+carry
++
+execution
++
+fees
++
+funding
++
+slippage
++
+residual
+```
+
+This prevents a strategy from being described as “alpha” when it is primarily exposure to:
+
+* BTC beta
+* volatility
+* funding
+* market trend
+
+---
+
+# 87. P&L Attribution for Derivatives
+
+Potential decomposition:
+
+```text
+Delta P&L
+Gamma P&L
+Vega P&L
+Theta P&L
+Funding
+Execution
+Residual
+```
+
+For options portfolios, daily Greeks should be reconciled with realized P&L.
+
+---
+
+# 88. Risk Budgeting
+
+Portfolio risk can be allocated by:
+
+* asset
+* strategy
+* factor
+* exchange
+* liquidity
+* model
+* derivative Greek
+* regime
+
+Example architecture:
+
+```text
+Total Risk Budget
+├── Strategy A
+├── Strategy B
+├── Strategy C
+├── Market Making
+└── Relative Value
+```
+
+Then:
+
+```text
+Strategy
+├── market beta
+├── volatility
+├── liquidity
+├── leverage
+└── tail risk
+```
+
+---
+
+# 89. Operational Risk
+
+Include:
+
+* exchange outage
+* API outage
+* DNS/network failure
+* clock drift
+* stale market data
+* sequence gap
+* duplicate orders
+* unknown order state
+* reconciliation mismatch
+* credential failure
+* data corruption
+* model deployment error
+
+Operational risk should be treated as part of portfolio risk.
+
+---
+
+# 90. Monitoring
+
+## Data
+
+* message rate
+* latency
+* missing data
+* sequence gaps
+* stale quotes
+
+## Strategy
+
+* signal distribution
+* position
+* turnover
+* P&L
+* drawdown
+* exposure
+
+## Execution
+
+* fill rate
+* slippage
+* implementation shortfall
+* rejection rate
+
+## Model
+
+* prediction distribution
+* calibration
+* feature drift
+* residual drift
+
+---
+
+# 91. Kill-Switch Research
+
+A production system should define conditions for:
+
+* data invalidity
+* exchange disconnection
+* position mismatch
+* extreme volatility
+* excessive slippage
+* model anomaly
+* risk-limit breach
+
+Kill switches are risk controls, not alpha mechanisms.
+
+---
+
+# 92. Research Documentation Standard
+
+Every published internal research result should include:
+
+```text
+Abstract
+Hypothesis
+Economic rationale
+Dataset
+Data quality
+Methodology
+Feature definitions
+Target definition
+Backtest design
+Execution assumptions
+Costs
+Validation
+Statistical results
+Risk results
+Robustness
+Failure modes
+Limitations
+Conclusion
+Reproduction instructions
+References
+```
+
+---
+
+# 93. Master Source Verification Table
+
+| Topic               | Source                                      | Type                   | Author/Organization    |    Year | URL                                                                                                       | Verified? | Cost  | Practical Use          |
+| ------------------- | ------------------------------------------- | ---------------------- | ---------------------- | ------: | --------------------------------------------------------------------------------------------------------- | --------- | ----- | ---------------------- |
+| OFI                 | The Price Impact of Order Book Events       | Academic paper         | Cont, Kukanov, Stoikov |    2010 | https://arxiv.org/abs/1011.6402                                                                           | Yes       | 🟢    | OFI / price impact     |
+| Execution           | Optimal Execution of Portfolio Transactions | Academic paper         | Almgren, Chriss        |    2001 | https://doi.org/10.21314/JOR.2001.041                                                                     | Yes       | 🟢/🟡 | Execution              |
+| Backtest selection  | Deflated Sharpe Ratio                       | Journal paper          | Bailey, López de Prado |    2014 | https://doi.org/10.3905/jpm.2014.40.5.094                                                                 | Yes       | 🟢/🟡 | Multiple testing       |
+| Backtest selection  | Deflated Sharpe Ratio                       | SSRN                   | Bailey, López de Prado |    2014 | https://doi.org/10.2139/ssrn.2460551                                                                      | Yes       | 🟢    | OOS research           |
+| Microstructure      | Trading and Exchanges                       | Book                   | Larry Harris           |    2002 | https://doi.org/10.1093/oso/9780195144703.001.0001                                                        | Yes       | 🟡    | Market microstructure  |
+| Crypto data         | Tardis Documentation                        | Official documentation | Tardis                 | Current | https://docs.tardis.dev/                                                                                  | Yes       | 🔴    | Tick/L2/Liquidations   |
+| Crypto market data  | Coin Metrics                                | Official documentation | Coin Metrics           | Current | https://docs.coinmetrics.io/getting-started                                                               | Yes       | 🟡/🔴 | Market/on-chain data   |
+| Binance             | WebSocket market streams                    | Official exchange docs | Binance                | Current | https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/websocket-market-streams | Yes       | 🟢    | Market data            |
+| Bybit               | Orderbook                                   | Official exchange docs | Bybit                  | Current | https://bybit-exchange.github.io/docs/v5/market/orderbook                                                 | Yes       | 🟢    | L2 data                |
+| Bybit               | Funding history                             | Official exchange docs | Bybit                  | Current | https://bybit-exchange.github.io/docs/v5/market/history-fund-rate                                         | Yes       | 🟢    | Funding                |
+| Bybit               | Open interest                               | Official exchange docs | Bybit                  | Current | https://bybit-exchange.github.io/docs/v5/market/open-interest                                             | Yes       | 🟢    | OI                     |
+| Kraken              | Futures order book                          | Official exchange docs | Kraken                 | Current | https://docs.kraken.com/api/docs/futures-api/websocket/book/                                              | Yes       | 🟢    | L2                     |
+| Volatility          | Forecasting realized volatility: A review   | Academic review        | Dong Wan Shin          |    2018 | https://doi.org/10.1016/j.jkss.2018.08.002                                                                | Yes       | 🟢/🟡 | RV forecasting         |
+| Volatility          | arch documentation                          | Open-source docs       | Kevin Sheppard / arch  | Current | https://arch.readthedocs.io/                                                                              | Yes       | 🟢    | GARCH/volatility       |
+| Statistics          | SciPy statistics                            | Official docs          | SciPy                  | Current | https://docs.scipy.org/doc/scipy/reference/stats.html                                                     | Yes       | 🟢    | Statistics             |
+| Dataframes          | Polars                                      | Official docs          | Polars                 | Current | https://docs.pola.rs/                                                                                     | Yes       | 🟢    | Data engineering       |
+| Query engine        | DuckDB Parquet                              | Official docs          | DuckDB                 | Current | https://duckdb.org/docs/lts/data/parquet/overview                                                         | Yes       | 🟢    | Research data          |
+| Portfolio           | PyPortfolioOpt                              | Official docs          | PyPortfolioOpt         | Current | https://pyportfolioopt.readthedocs.io/                                                                    | Yes       | 🟢    | Portfolio construction |
+| ML                  | scikit-learn                                | Official docs          | scikit-learn           | Current | https://scikit-learn.org/                                                                                 | Yes       | 🟢    | Classical ML           |
+| ML                  | XGBoost                                     | Official docs          | XGBoost                | Current | https://xgboost.readthedocs.io/                                                                           | Yes       | 🟢    | Boosting               |
+| ML                  | LightGBM                                    | Official docs          | Microsoft              | Current | https://lightgbm.readthedocs.io/                                                                          | Yes       | 🟢    | Boosting               |
+| DL                  | PyTorch                                     | Official docs          | PyTorch                | Current | https://pytorch.org/docs/                                                                                 | Yes       | 🟢    | Deep learning          |
+| Experiment tracking | MLflow                                      | Official docs          | MLflow                 | Current | https://mlflow.org/docs/latest/                                                                           | Yes       | 🟢    | Model lifecycle        |
+
+---
+
+# 94. Free / Freemium / Paid Resource Map
+
+## 🟢 Free
+
+* arXiv
+* SSRN papers where accessible
+* official exchange API documentation
+* SciPy
+* statsmodels
+* arch
+* scikit-learn
+* XGBoost
+* LightGBM
+* PyTorch
+* TensorFlow
+* Polars
+* DuckDB
+* PyPortfolioOpt
+* Jupyter
+* many university lecture notes
+
+## 🟡 Freemium
+
+* CoinGecko
+* some market-data APIs
+* some exchange historical-data endpoints
+* some hosted research platforms
+
+## 🔴 Paid
+
+* high-frequency historical L2/L3 datasets
+* institutional market-data vendors
+* premium options datasets
+* premium cross-exchange normalized datasets
+* some professional alternative-data feeds
+
+When possible, obtain the underlying academic methodology and exchange-native data before purchasing a premium dataset.
+
+---
+
+# 95. Research Tool Selection
+
+| Requirement               | Preferred starting point                  |
+| ------------------------- | ----------------------------------------- |
+| Statistical testing       | SciPy / statsmodels                       |
+| GARCH                     | arch                                      |
+| Time-series econometrics  | statsmodels / arch                        |
+| Dataframes                | Polars                                    |
+| Analytical SQL            | DuckDB                                    |
+| Storage                   | Parquet                                   |
+| Classical ML              | scikit-learn                              |
+| Gradient boosting         | XGBoost / LightGBM / CatBoost             |
+| Deep learning             | PyTorch                                   |
+| Portfolio optimization    | PyPortfolioOpt                            |
+| Hyperparameter search     | Optuna                                    |
+| Experiment tracking       | MLflow                                    |
+| Fast vectorized backtests | vectorbt                                  |
+| Event-driven simulation   | Backtrader / LEAN                         |
+| Tick-level crypto replay  | Tardis or exchange-native historical data |
+
+---
+
+# 96. Books
+
+## Quantitative Finance
+
+### Options, Futures, and Other Derivatives
+
+**John C. Hull**
+
+Core:
+
+* derivatives
+* options
+* Greeks
+* futures
+* risk
+
+Publisher:
+
+https://www.pearson.com/
+
+---
+
+### Algorithmic Trading and DMA
+
+**Barry Johnson**
+
+Core:
+
+* market structure
+* execution
+* algorithmic trading
+
+---
+
+### Trading and Exchanges
+
+**Larry Harris**
+
+Core:
+
+* microstructure
+* market participants
+* liquidity
+* execution
+
+Oxford:
+
+https://doi.org/10.1093/oso/9780195144703.001.0001
+
+---
+
+### Active Portfolio Management
+
+**Grinold & Kahn**
+
+Core:
+
+* factor models
+* information coefficient
+* portfolio construction
+* risk
+
+---
+
+### Quantitative Trading
+
+**Ernest Chan**
+
+Useful as a practical introduction, but should be supplemented with primary academic literature.
+
+---
+
+### Algorithmic Trading
+
+**Ernie Chan**
+
+Useful for:
+
+* statistical arbitrage
+* backtesting
+* practical research workflow
+
+Treat practical examples as starting points, not evidence of persistent alpha.
+
+---
+
+# 97. University / Academic Resources
+
+Useful sources to investigate:
+
+* MIT OpenCourseWare
+* Stanford Online
+* Coursera university courses
+* edX university courses
+* Quantitative Finance university programs
+* university economics/finance lecture notes
+
+Primary starting points:
+
+* https://ocw.mit.edu/
+* https://online.stanford.edu/
+* https://www.coursera.org/
+* https://www.edx.org/
+
+---
+
+# 98. Research Communities
+
+Useful communities should be treated as idea-generation sources, not primary evidence.
+
+Examples:
+
+* Quantitative Finance Stack Exchange
+* QuantStart
+* Quantocracy
+* Elite Trader
+* Wilmott
+* GitHub quantitative-finance repositories
+
+Primary research should remain anchored to:
+
+```text
+papers
++
+official documentation
++
+reproducible datasets
++
+independent validation
+```
+
+---
+
+# 99. GitHub Research Directory
+
+Useful repositories:
+
+* Backtrader: https://github.com/mementum/backtrader
+* vectorbt: https://github.com/polakowo/vectorbt
+* LEAN: https://github.com/QuantConnect/Lean
+* Freqtrade: https://github.com/freqtrade/freqtrade
+* PyPortfolioOpt: https://github.com/robertmartin8/PyPortfolioOpt
+* scikit-learn: https://github.com/scikit-learn/scikit-learn
+* XGBoost: https://github.com/dmlc/xgboost
+* LightGBM: https://github.com/microsoft/LightGBM
+* PyTorch: https://github.com/pytorch/pytorch
+* DuckDB: https://github.com/duckdb/duckdb
+* Polars: https://github.com/pola-rs/polars
+* MLflow: https://github.com/mlflow/mlflow
+* Optuna: https://github.com/optuna/optuna
+
+Always inspect:
+
+* license
+* maintenance
+* commit history
+* test coverage
+* documentation
+* compatibility
+* reproducibility
+
+before adopting a dependency.
+
+---
+
+# 100. Research Methodology Checklist
+
+Before accepting any result:
+
+## Hypothesis
+
+* [ ] hypothesis written before final evaluation
+* [ ] economic mechanism documented
+* [ ] alternative explanation documented
+
+## Data
+
+* [ ] data source documented
+* [ ] historical availability verified
+* [ ] timestamps validated
+* [ ] point-in-time rules documented
+* [ ] survivorship considered
+
+## Features
+
+* [ ] formula documented
+* [ ] normalization documented
+* [ ] no future data
+* [ ] missing-value policy documented
+
+## Labels
+
+* [ ] horizon documented
+* [ ] overlap documented
+* [ ] label leakage checked
+
+## Backtest
+
+* [ ] chronological
+* [ ] realistic costs
+* [ ] fees
+* [ ] spread
+* [ ] slippage
+* [ ] funding
+* [ ] impact
+* [ ] liquidity constraints
+
+## Validation
+
+* [ ] OOS
+* [ ] walk-forward
+* [ ] purging if needed
+* [ ] embargo if needed
+* [ ] multiple-testing analysis
+
+## Risk
+
+* [ ] drawdown
+* [ ] tail loss
+* [ ] leverage
+* [ ] concentration
+* [ ] liquidity
+* [ ] exchange exposure
+
+## Robustness
+
+* [ ] parameter sensitivity
+* [ ] alternative universe
+* [ ] alternative horizon
+* [ ] alternative cost assumptions
+* [ ] regime analysis
+
+---
+
+# 101. Formula Audit
+
+## Return
+
+$$
+r_t=\ln(P_t/P_{t-1})
+$$
+
+**Assumption:** positive prices.
+
+---
+
+## Variance
+
+$$
+Var(X)=E[(X-\mu)^2]
+$$
+
+---
+
+## Covariance
+
+$$
+Cov(X,Y)=E[(X-\mu_X)(Y-\mu_Y)]
+$$
+
+---
+
+## Correlation
+
+$$
+\rho=
+\frac{Cov(X,Y)}
+{\sigma_X\sigma_Y}
+$$
+
+---
+
+## Portfolio Variance
+
+$$
+\sigma_p^2=w^\top\Sigma w
+$$
+
+---
+
+## Sharpe
+
+$$
+S=
+\frac{E[R-R_f]}
+{\sigma_R}
+$$
+
+---
+
+## Maximum Drawdown
+
+$$
+MDD=
+\max_t
+\left[
+\frac{Peak_t-Trough_t}{Peak_t}
+\right]
+$$
+
+---
+
+## Realized Variance
+
+$$
+RV_t=\sum_i r_{t,i}^2
+$$
+
+---
+
+## GARCH(1,1)
+
+$$
+\sigma_t^2
+=
+\omega+
+\alpha\epsilon_{t-1}^2+
+\beta\sigma_{t-1}^2
+$$
+
+---
+
+## OU
+
+$$
+dX_t=
+\theta(\mu-X_t)dt+\sigma dW_t
+$$
+
+---
+
+## OBI
+
+$$
+OBI=
+\frac{Q_b-Q_a}{Q_b+Q_a}
+$$
+
+---
+
+## Microprice
+
+$$
+P_\mu=
+\frac{aQ_b+bQ_a}
+{Q_a+Q_b}
+$$
+
+---
+
+## Kyle-type Impact
+
+$$
+\Delta P_t
+=
+\lambda q_t+\epsilon_t
+$$
+
+---
+
+## Amihud
+
+$$
+ILLIQ=
+\frac{1}{T}
+\sum_t
+\frac{|R_t|}
+{V_t}
+$$
+
+---
+
+## Basis
+
+$$
+Basis=
+F-S
+$$
+
+---
+
+## Kelly
+
+$$
+f^*=
+\frac{bp-q}{b}
+$$
+
+---
+
+## Black-Scholes \(d_1\)
+
+$$
+d_1=
+\frac{
+\ln(S/K)+(r-q+\sigma^2/2)T
+}
+{\sigma\sqrt{T}}
+$$
+
+---
+
+## Gamma
+
+$$
+\Gamma=
+\frac{\partial^2V}{\partial S^2}
+$$
+
+---
+
+## Expected Shortfall
+
+$$
+ES_\alpha=
+E[L|L\ge VaR_\alpha]
+$$
+
+---
+
+# 102. Formula Audit Rules
+
+For every implemented formula:
+
+1. identify the original source
+2. write units
+3. define all variables
+4. state assumptions
+5. state sign convention
+6. state sampling frequency
+7. state whether annualized
+8. state whether prices/log-prices/returns are used
+9. test numerical edge cases
+10. compare against an independent implementation
+
+---
+
+# 103. Unit Audit
+
+Every feature should have explicit units.
+
+Examples:
+
+```text
+price: USD/BTC
+volume: BTC
+notional: USD
+funding: decimal rate / interval
+OI: contracts or notional
+spread: USD
+spread_bps: basis points
+volatility: decimal annualized
+impact: bps
+latency: milliseconds
+```
+
+Unit errors are capable of creating apparently profitable but completely invalid results.
+
+---
+
+# 104. Crypto Contract Metadata
+
+Maintain a canonical instrument table:
+
+| Field            | Example meaning              |
+| ---------------- | ---------------------------- |
+| exchange         | venue                        |
+| symbol           | exchange symbol              |
+| canonical_asset  | BTC                          |
+| quote_asset      | USDT                         |
+| contract_type    | spot/perpetual/future/option |
+| linear_inverse   | contract structure           |
+| multiplier       | contract multiplier          |
+| tick_size        | minimum price increment      |
+| lot_size         | minimum quantity             |
+| settlement       | settlement asset             |
+| expiry           | expiry timestamp             |
+| funding_interval | funding schedule             |
+| margin_asset     | margin currency              |
+| launch_time      | instrument launch            |
+| delist_time      | delisting                    |
+| source_version   | metadata provenance          |
+
+---
+
+# 105. Cross-Exchange Normalization
+
+Normalize:
+
+```text
+symbol
+timestamp
+price
+quantity
+side
+event_type
+sequence
+venue
+instrument
+currency
+```
+
+But preserve exchange-native fields too.
+
+Recommended architecture:
+
+```text
+exchange-native raw
+        ↓
+canonical normalized
+        ↓
+derived research representation
+```
+
+Never destroy original fields during normalization.
+
+---
+
+# 106. Timestamp Architecture
+
+Store:
+
+```text
+exchange_event_time
+exchange_sequence
+local_receive_time
+vendor_receive_time
+processing_time
+```
+
+Do not replace all timestamps with one timestamp.
+
+Latency research requires these distinctions.
+
+---
+
+# 107. Order Book Reconstruction
+
+A robust L2 reconstruction pipeline:
+
+```text
+Initial snapshot
+       ↓
+Sequence alignment
+       ↓
+Incremental updates
+       ↓
+Sequence validation
+       ↓
+Apply changes
+       ↓
+Maintain bids/asks
+       ↓
+Validate BBO
+       ↓
+Persist snapshots / events
+```
+
+Failure conditions:
+
+* missing sequence
+* duplicate update
+* invalid price
+* negative quantity
+* timestamp reversal
+* crossed book
+
+---
+
+# 108. Feature Store Principles
+
+Each feature should store:
+
+```text
+feature_name
+asset
+venue
+event_time
+availability_time
+value
+source_dataset
+feature_version
+parameters
+```
+
+Example:
+
+```text
+btc_binance_obi_10
+```
+
+must define:
+
+* depth = 10 levels
+* aggregation method
+* timestamp
+* source
+* normalization
+* missing-data policy
+
+---
+
+# 109. Signal Combination
+
+Avoid:
+
+```text
+signal1 + signal2 + signal3
+```
+
+without measuring dependence.
+
+Research:
+
+* correlation
+* rank correlation
+* mutual information
+* conditional contribution
+* incremental predictive power
+* factor overlap
+* P&L correlation
+
+Potential combination:
+
+$$
+Score_t=
+\sum_i w_i z_{i,t}
+$$
+
+with weights determined by a documented methodology.
+
+---
+
+# 110. Neutralization
+
+A signal may accidentally represent:
+
+* market beta
+* volatility
+* liquidity
+* sector/asset exposure
+* funding
+
+Cross-sectional neutralization can use:
+
+$$
+Signal=
+X\beta+\epsilon
+$$
+
+and use residual \(\epsilon\) as a neutralized signal.
+
+---
+
+# 111. Signal Decay
+
+Measure:
+
+$$
+IC(h)=Corr(S_t,R_{t,t+h})
+$$
+
+over multiple horizons.
+
+This estimates whether predictive information:
+
+* persists
+* decays
+* reverses
+
+IC alone is not enough; include costs and portfolio turnover.
+
+---
+
+# 112. Information Coefficient
+
+$$
+IC_t=
+Corr(
+Signal_t,
+FutureReturn_t
+)
+$$
+
+Possible variants:
+
+* Pearson
+* Spearman
+* rank IC
+
+Aggregate:
+
+$$
+IC_{mean}
+$$
+
+and investigate:
+
+* IC dispersion
+* IC decay
+* IC by regime
+* IC by liquidity
+* IC stability
+
+---
+
+# 113. Factor Neutralization
+
+Before declaring alpha:
+
+```text
+signal
+→ regress against market beta
+→ regress against volatility
+→ regress against liquidity
+→ regress against known factors
+→ inspect residual signal
+```
+
+If predictive power disappears, the original signal may primarily be exposure to another known risk.
+
+---
+
+# 114. Research on Crowding
+
+Monitor:
+
+* signal correlation
+* strategy correlation
+* funding
+* open interest
+* liquidity
+* capacity
+* execution cost
+
+A profitable factor can become less attractive as:
+
+```text
+capital
+→ crowding
+→ impact
+→ alpha decay
+```
+
+---
+
+# 115. Model Governance
+
+Each model should have:
+
+```text
+Model ID
+Version
+Training data
+Training period
+Feature list
+Target
+Algorithm
+Hyperparameters
+Validation methodology
+Performance
+Known limitations
+Owner
+Approval date
+Retirement criteria
+```
+
+---
+
+# 116. Reproducibility
+
+A result is not institutional-quality unless another researcher can reconstruct:
+
+```text
+same data
++
+same feature definitions
++
+same code version
++
+same parameters
++
+same random seed
++
+same execution assumptions
+```
+
+and obtain materially equivalent results.
+
+---
+
+# 117. Research Reproducibility Checklist
+
+* [ ] Git commit recorded
+* [ ] environment lockfile
+* [ ] data version
+* [ ] feature version
+* [ ] configuration file
+* [ ] random seeds
+* [ ] output artifacts
+* [ ] research report
+* [ ] plots generated automatically
+* [ ] statistical results saved
+* [ ] source references saved
+
+---
+
+# 118. Recommended Development Sequence
+
+## Phase 1
+
+Mathematics:
+
+```text
+Probability
+Statistics
+Linear algebra
+Optimization
+Calculus
+```
+
+## Phase 2
+
+Econometrics:
+
+```text
+Time series
+Stationarity
+Cointegration
+Volatility
+State-space
+```
+
+## Phase 3
+
+Market microstructure:
+
+```text
+LOB
+Trades
+OFI
+Queue
+Liquidity
+Impact
+```
+
+## Phase 4
+
+Crypto:
+
+```text
+Spot
+Perpetual
+Futures
+Funding
+OI
+Liquidations
+Cross-exchange
+```
+
+## Phase 5
+
+Derivatives:
+
+```text
+Options
+Greeks
+IV
+Surface
+Gamma
+Volatility trading
+```
+
+## Phase 6
+
+Research engineering:
+
+```text
+Parquet
+Polars
+DuckDB
+Data validation
+Feature store
+```
+
+## Phase 7
+
+Signal research:
+
+```text
+Factors
+Stat arb
+Order flow
+Volatility
+Cross-market
+```
+
+## Phase 8
+
+Risk:
+
+```text
+Portfolio
+VaR
+ES
+Stress
+Position sizing
+Capacity
+```
+
+## Phase 9
+
+Validation:
+
+```text
+Walk-forward
+Purging
+Embargo
+PBO
+DSR
+Monte Carlo
+```
+
+## Phase 10
+
+Execution:
+
+```text
+TCA
+Impact
+Queue
+Latency
+Partial fills
+Routing
+```
+
+## Phase 11
+
+ML:
+
+```text
+Baselines
+Boosting
+Calibration
+Drift
+Deep learning
+```
+
+## Phase 12
+
+Advanced:
+
+```text
+HFT
+Market making
+Optimal execution
+RL
+Multi-venue systems
+```
+
+---
+
+# 119. What Must Be Learned Before ML
+
+Before building a Transformer for order-book prediction, understand:
+
+```text
+order book
++
+trade classification
++
+event sequencing
++
+label leakage
++
+time-series validation
++
+transaction costs
++
+queue dynamics
+```
+
+Otherwise the model may learn:
+
+* timestamp artifacts
+* feed artifacts
+* leakage
+* market regime identifiers
+* exchange-specific quirks
+
+instead of economically useful information.
+
+---
+
+# 120. What Must Be Learned Before HFT
+
+Before HFT research:
+
+```text
+microstructure
+→ L2/L3 data
+→ event processing
+→ latency
+→ queue models
+→ execution
+→ market impact
+→ adverse selection
+```
+
+HFT is primarily an engineering + microstructure problem, not simply a “faster indicator” problem.
+
+---
+
+# 121. What Must Be Learned Before Market Making
+
+Required:
+
+* probability
+* stochastic processes
+* options/Greeks
+* inventory risk
+* market impact
+* fill probability
+* queue position
+* adverse selection
+* volatility
+* execution
+
+---
+
+# 122. What Must Be Learned Before Statistical Arbitrage
+
+Required:
+
+* regression
+* stationarity
+* cointegration
+* residual analysis
+* OU processes
+* half-life
+* dynamic hedge ratios
+* transaction costs
+* execution
+
+---
+
+# 123. What Must Be Learned Before Options Research
+
+Required:
+
+* probability
+* stochastic calculus basics
+* derivatives
+* no-arbitrage
+* Black-Scholes
+* Greeks
+* implied volatility
+* numerical methods
+* volatility surface
+
+---
+
+# 124. What Must Be Learned Before Portfolio Optimization
+
+Required:
+
+* covariance
+* estimation error
+* shrinkage
+* factor models
+* optimization
+* constraints
+* turnover
+* transaction costs
+
+---
+
+# 125. Research Priorities
+
+If research capacity is limited, prioritize:
+
+1. data correctness
+2. point-in-time architecture
+3. market microstructure
+4. realistic costs
+5. validation
+6. risk
+7. execution
+8. signal research
+9. ML
+10. HFT optimization
+
+A sophisticated model operating on incorrect data is less useful than a simple model operating on correctly reconstructed data.
+
+---
+
+# 126. Institutional Research Anti-Patterns
+
+Avoid:
+
+### Indicator stacking
+
+```text
+RSI + MACD + Bollinger + EMA
+```
+
+without an economic/statistical reason.
+
+### Parameter mining
+
+Testing thousands of thresholds and reporting only the best.
+
+### Random train/test split
+
+For ordinary sequential financial data.
+
+### Free backtest assumption
+
+Ignoring:
+
+* fees
+* spread
+* funding
+* impact
+* latency
+
+### Static correlation
+
+Assuming historical correlation remains constant.
+
+### Static liquidity
+
+Assuming displayed depth remains executable during stress.
+
+### Static universe
+
+Ignoring delistings and historical availability.
+
+### “AI” without baseline
+
+Using deep learning before testing simpler models.
+
+---
+
+# 127. Final Research Gate
+
+A strategy/research idea is ready for deeper investigation only when:
+
+```text
+[ ] hypothesis is explicit
+[ ] mechanism is plausible
+[ ] data is point-in-time
+[ ] data quality is validated
+[ ] feature formula is reproducible
+[ ] label is leakage-free
+[ ] baseline exists
+[ ] costs are modelled
+[ ] OOS evaluation exists
+[ ] walk-forward analysis exists
+[ ] robustness exists
+[ ] multiple testing considered
+[ ] risk analysed
+[ ] liquidity analysed
+[ ] execution analysed
+[ ] regime behaviour analysed
+[ ] failure modes documented
+[ ] reproducibility achieved
+```
+
+---
+
+# 128. Master Source Directory
+
+## Books
+
+* Larry Harris — *Trading and Exchanges*
+  https://doi.org/10.1093/oso/9780195144703.001.0001
+
+* John C. Hull — *Options, Futures, and Other Derivatives*
+  https://www.pearson.com/
+
+* Barry Johnson — *Algorithmic Trading & DMA*
+  https://www.4myelsa.com/
+
+* Richard Grinold & Ronald Kahn — *Active Portfolio Management*
+  https://www.mheducation.com/
+
+---
+
+## Academic Papers / Core Research
+
+* Cont, Kukanov, Stoikov — *The Price Impact of Order Book Events*
+  https://arxiv.org/abs/1011.6402
+
+* Almgren & Chriss — *Optimal Execution of Portfolio Transactions*
+  https://doi.org/10.21314/JOR.2001.041
+
+* Glosten & Milgrom — *Bid, Ask and Transaction Prices in a Specialist Market with Heterogeneously Informed Traders*
+  https://doi.org/10.1016/0304-405X(85)90044-3
+
+* Fama & French — *The Cross-Section of Expected Stock Returns*
+  https://doi.org/10.1111/j.1540-6261.1992.tb04398.x
+
+* Bailey & López de Prado — *The Deflated Sharpe Ratio*
+  https://doi.org/10.3905/jpm.2014.40.5.094
+
+* Bailey & López de Prado — SSRN version
+  https://doi.org/10.2139/ssrn.2460551
+
+* Shin — *Forecasting realized volatility: A review*
+  https://doi.org/10.1016/j.jkss.2018.08.002
+
+---
+
+## Statistics
+
+* SciPy
+  https://docs.scipy.org/doc/scipy/
+
+* SciPy statistics
+  https://docs.scipy.org/doc/scipy/reference/stats.html
+
+* SciPy bootstrap
+  https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html
+
+* statsmodels
+  https://www.statsmodels.org/
+
+* arch
+  https://arch.readthedocs.io/
+
+---
+
+## Official Exchange Documentation
+
+### Binance
+
+* https://developers.binance.com/
+* https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/websocket-market-streams
+* https://developers.binance.com/en/docs/products/derivatives-trading-coin-futures/websocket-market-streams/Connect
+
+### Bybit
+
+* https://bybit-exchange.github.io/docs/
+* https://bybit-exchange.github.io/docs/v5/market/orderbook
+* https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
+* https://bybit-exchange.github.io/docs/v5/market/open-interest
+
+### Kraken
+
+* https://docs.kraken.com/
+* https://docs.kraken.com/api/docs/futures-api/websocket/book/
+
+### Coinbase
+
+* https://docs.cdp.coinbase.com/
+
+### Deribit
+
+* https://docs.deribit.com/
+
+### OKX
+
+* https://www.okx.com/docs-v5/en/
+
+### BitMEX
+
+* https://www.bitmex.com/app/apiOverview
+
+---
+
+## Historical Data
+
+### Tardis
+
+* https://docs.tardis.dev/
+* https://docs.tardis.dev/downloadable-csv-files
+* https://docs.tardis.dev/api/http-api-reference
+
+### Coin Metrics
+
+* https://docs.coinmetrics.io/
+* https://docs.coinmetrics.io/getting-started
+* https://docs.coinmetrics.io/market-data
+
+### CoinGecko
+
+* https://docs.coingecko.com/
+
+### CoinMarketCap
+
+* https://coinmarketcap.com/api/documentation/v1/
+
+### CryptoCompare / CCData
+
+* https://min-api.cryptocompare.com/documentation
+
+---
+
+## Data Engineering
+
+### Apache Parquet
+
+* https://parquet.apache.org/
+
+### Apache Arrow
+
+* https://arrow.apache.org/
+
+### DuckDB
+
+* https://duckdb.org/
+* https://duckdb.org/docs/lts/data/parquet/overview
+
+### Polars
+
+* https://docs.pola.rs/
+* https://docs.pola.rs/user-guide/io/parquet/
+* https://docs.pola.rs/user-guide/lazy/using/
+
+### Pandas
+
+* https://pandas.pydata.org/docs/
+
+---
+
+## Backtesting
+
+* Backtrader
+  https://github.com/mementum/backtrader
+
+* vectorbt
+  https://vectorbt.dev/
+  https://github.com/polakowo/vectorbt
+
+* Backtesting.py
+  https://kernc.github.io/backtesting.py/
+
+* LEAN
+  https://www.lean.io/
+  https://github.com/QuantConnect/Lean
+
+* Freqtrade
+  https://www.freqtrade.io/
+  https://github.com/freqtrade/freqtrade
+
+---
+
+## Portfolio
+
+* PyPortfolioOpt
+  https://pyportfolioopt.readthedocs.io/
+  https://github.com/robertmartin8/PyPortfolioOpt
+
+---
+
+## Machine Learning
+
+* scikit-learn
+  https://scikit-learn.org/
+
+* XGBoost
+  https://xgboost.readthedocs.io/
+
+* LightGBM
+  https://lightgbm.readthedocs.io/
+
+* CatBoost
+  https://catboost.ai/docs/
+
+* PyTorch
+  https://pytorch.org/docs/
+
+* TensorFlow
+  https://www.tensorflow.org/
+
+---
+
+## ML Research Engineering
+
+* Optuna
+  https://optuna.readthedocs.io/
+
+* MLflow
+  https://mlflow.org/docs/latest/
+
+* Jupyter
+  https://jupyter.org/documentation
+
+---
+
+## Academic Search
+
+* Google Scholar
+  https://scholar.google.com/
+
+* arXiv
+  https://arxiv.org/
+
+* SSRN
+  https://www.ssrn.com/
+
+* Crossref
+  https://search.crossref.org/
+
+* Semantic Scholar
+  https://www.semanticscholar.org/
+
+---
+
+# 129. Final Research Principles
+
+## Principle 1 — Data before models
+
+A sophisticated model cannot repair incorrect timestamps, incomplete books or future leakage.
+
+## Principle 2 — Microstructure before indicators
+
+Understand:
+
+```text
+who trades
+where they trade
+how liquidity appears
+how orders execute
+how prices respond
+```
+
+before constructing signals.
+
+## Principle 3 — Statistical significance is insufficient
+
+Require:
+
+```text
+statistical significance
++
+economic significance
++
+cost-adjusted significance
++
+robustness
+```
+
+## Principle 4 — Complexity must earn its place
+
+A complex model should demonstrate incremental value over a simpler benchmark.
+
+## Principle 5 — Every signal has a half-life
+
+Measure predictive decay rather than assuming persistence.
+
+## Principle 6 — Every strategy has capacity
+
+Alpha is not independent of capital.
+
+## Principle 7 — Execution is part of the strategy
+
+The actual object is:
+
+$$
+NetAlpha=
+GrossAlpha-
+ExecutionCosts
+$$
+
+## Principle 8 — Risk is dynamic
+
+Correlation, liquidity, volatility and impact change under stress.
+
+## Principle 9 — Historical success is conditional
+
+No historical result guarantees future performance.
+
+## Principle 10 — Reproducibility is part of research quality
+
+If the result cannot be recreated, it should not be treated as institutional-grade evidence.
+
+---
+
+# 130. Final Institutional Research Checklist
+
+```text
+DATA
+[ ] Exchange-native source investigated
+[ ] Historical availability verified
+[ ] Timestamp architecture defined
+[ ] Sequence numbers preserved
+[ ] Raw data immutable
+[ ] Normalized schema versioned
+[ ] Point-in-time availability enforced
+[ ] Missing data documented
+[ ] Exchange incidents documented
+
+MICROSTRUCTURE
+[ ] L1/L2/L3 distinction understood
+[ ] Trade classification validated
+[ ] OFI methodology documented
+[ ] Queue assumptions documented
+[ ] Price impact estimated
+[ ] Adverse selection measured
+[ ] Liquidity measured
+
+DERIVATIVES
+[ ] Contract specifications verified
+[ ] Funding methodology verified
+[ ] OI definition verified
+[ ] Basis calculated correctly
+[ ] Liquidation data validated
+[ ] Option conventions documented
+[ ] Greeks independently checked
+[ ] GEX assumptions documented
+
+FEATURES
+[ ] Formula documented
+[ ] Units documented
+[ ] Availability timestamp documented
+[ ] Leakage audit performed
+[ ] Missing-data policy defined
+[ ] Normalization point-in-time
+[ ] Feature stability tested
+
+STATISTICS
+[ ] Baseline exists
+[ ] Confidence intervals
+[ ] Effect sizes
+[ ] Multiple testing considered
+[ ] Bootstrap / resampling where appropriate
+[ ] Dependence structure considered
+
+BACKTEST
+[ ] Chronological
+[ ] OOS
+[ ] Walk-forward
+[ ] Purging where required
+[ ] Embargo where required
+[ ] Realistic fills
+[ ] Fees
+[ ] Spread
+[ ] Slippage
+[ ] Impact
+[ ] Funding
+[ ] Liquidity
+
+RISK
+[ ] Drawdown
+[ ] Expected Shortfall
+[ ] Tail analysis
+[ ] Concentration
+[ ] Correlation
+[ ] Leverage
+[ ] Liquidation
+[ ] Exchange exposure
+[ ] Stress scenarios
+
+EXECUTION
+[ ] Latency
+[ ] Queue position
+[ ] Fill probability
+[ ] Partial fills
+[ ] Cancellation
+[ ] Routing
+[ ] Reconciliation
+
+ML
+[ ] Simple baseline
+[ ] Leakage audit
+[ ] Time-series validation
+[ ] Calibration
+[ ] Feature stability
+[ ] Concept drift
+[ ] Model versioning
+[ ] Out-of-distribution monitoring
+
+ROBUSTNESS
+[ ] Parameter sensitivity
+[ ] Alternative periods
+[ ] Alternative assets
+[ ] Alternative venues
+[ ] Alternative cost assumptions
+[ ] Regime analysis
+[ ] Monte Carlo
+[ ] Multiple-testing adjustment
+
+REPRODUCIBILITY
+[ ] Dataset version
+[ ] Code version
+[ ] Environment version
+[ ] Configuration
+[ ] Random seeds
+[ ] Experiment ID
+[ ] Research report
+[ ] Source bibliography
+```
+
+---
+
+# 131. End State
+
+The mature objective is not:
+
+```text
+Find an indicator that predicts BTC.
+```
+
+It is:
+
+```text
+Build a reproducible empirical research system that can determine:
+
+1. what information exists,
+2. when it became available,
+3. how reliably it predicts a measurable outcome,
+4. under which market states it works,
+5. how quickly the information decays,
+6. how much capital can exploit it,
+7. what execution costs consume,
+8. what risks remain,
+9. how robust the evidence is to alternative assumptions,
+10. and whether the observed result is distinguishable from research-selection noise.
+```
+
+The final institutional architecture is therefore:
+
+```text
+                ┌──────────────────────┐
+                │   MARKET / DATA      │
+                └──────────┬───────────┘
+                           ↓
+                ┌──────────────────────┐
+                │ DATA QUALITY / PIT   │
+                └──────────┬───────────┘
+                           ↓
+                ┌──────────────────────┐
+                │ MICROSTRUCTURE       │
+                └──────────┬───────────┘
+                           ↓
+                ┌──────────────────────┐
+                │ FEATURES / FACTORS   │
+                └──────────┬───────────┘
+                           ↓
+                ┌──────────────────────┐
+                │ STATISTICAL MODEL    │
+                └──────────┬───────────┘
+                           ↓
+                ┌──────────────────────┐
+                │ SIGNAL / FORECAST    │
+                └──────────┬───────────┘
+                           ↓
+                ┌──────────────────────┐
+                │ PORTFOLIO / RISK     │
+                └──────────┬───────────┘
+                           ↓
+                ┌──────────────────────┐
+                │ EXECUTION / TCA      │
+                └──────────┬───────────┘
+                           ↓
+                ┌──────────────────────┐
+                │ OOS / PURGED CV      │
+                └──────────┬───────────┘
+                           ↓
+                ┌──────────────────────┐
+                │ STRESS / MONTE CARLO │
+                └──────────┬───────────┘
+                           ↓
+                ┌──────────────────────┐
+                │ MONITORING / DRIFT   │
+                └──────────────────────┘
+```
+
+**Core standard:**
+
+> **No claim of alpha without point-in-time data, no backtest without realistic costs, no model without a baseline, no result without out-of-sample validation, and no strategy without an explicit failure model.**

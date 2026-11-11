@@ -1,0 +1,1017 @@
+# APPENDIX — MATHEMATICAL, RESEARCH, AND IMPLEMENTATION DEEPENING
+
+> **How to use this appendix:** Append it to the existing knowledge base. It expands the calculations and audit controls that are most vulnerable to unit, timestamp, sign, or leakage errors. It does not replace the existing architecture or earlier sections.
+>
+> **Source integrity:** Live web verification was not available while preparing this appendix. DOI and official-documentation URLs below are provided where known; current availability and bibliographic details must still be checked before relying on them. Other references are marked **`SOURCE VERIFICATION REQUIRED`** rather than guessed.
+
+## Research-source registry
+
+Use these references only within the scope described. A citation is evidence that a method has been studied, not proof that it works on the system’s instruments, venue, or time horizon.
+
+### 📚 Books
+
+- **Larry Harris — *Trading and Exchanges: Market Microstructure for Practitioners*.** Useful for order types, liquidity, price formation, and adverse selection. Publisher page: **SOURCE VERIFICATION REQUIRED**.
+- **Joel Hasbrouck — *Empirical Market Microstructure*.** Useful for empirical price discovery and market microstructure models. Publisher page: **SOURCE VERIFICATION REQUIRED**.
+- **Maureen O’Hara — *Market Microstructure Theory*.** Useful for information-based models of trading and liquidity. Publisher page: **SOURCE VERIFICATION REQUIRED**.
+- **John Hull — *Options, Futures, and Other Derivatives*.** Useful for derivative pricing, Greeks, forwards, and risk. Publisher page: [Pearson](https://www.pearson.com/en-us/subject-catalog/p/options-futures-and-other-derivatives/P200000006943) — edition and product-page details require confirmation.
+- **Jim Gatheral — *The Volatility Surface: A Practitioner’s Guide*.** Useful for implied volatility surfaces and volatility modelling. Exact publisher page: **SOURCE VERIFICATION REQUIRED**.
+- **Robert Kissell — *The Science of Algorithmic Trading and Portfolio Management*.** Useful for execution, costs, and implementation. Exact publisher page: **SOURCE VERIFICATION REQUIRED**.
+- **Álvaro Cartea, Sebastian Jaimungal, and José Penalva — *Algorithmic and High-Frequency Trading*.** Useful for market-making and execution models. Exact publisher page: **SOURCE VERIFICATION REQUIRED**.
+- **Olivier Guéant — *The Financial Mathematics of Market Liquidity*.** Useful for market-making and inventory/liquidity models. Exact publisher page: **SOURCE VERIFICATION REQUIRED**.
+- **Marcos López de Prado — *Advances in Financial Machine Learning*.** Useful for leakage-aware financial validation and backtest-overfitting topics. Wiley page: [Wiley](https://www.wiley.com/en-us/Advances+in+Financial+Machine+Learning-p-9781119482086) — edition and current availability require confirmation.
+- **Matthew Dixon, Igor Halperin, and Paul Bilokon — *Machine Learning in Finance*.** Useful for financial ML methods and implementation issues. Springer page: [Springer](https://link.springer.com/book/10.1007/978-3-030-41068-1) — confirm edition and current details.
+- **Antti Ilmanen — *Expected Returns*.** Useful for risk premia, empirical return expectations, and portfolio context. Publisher details: **SOURCE VERIFICATION REQUIRED**.
+- **Nassim Nicholas Taleb — *The Black Swan* and *Dynamic Hedging*.** Relevant to tail-risk reasoning and options hedging, respectively; neither substitutes for an empirical model or a derivatives reference. Exact publisher pages: **SOURCE VERIFICATION REQUIRED**.
+
+### 📄 Academic and technical papers
+
+- **PRIMARY — Cont, Kukanov, and Stoikov, “The Price Impact of Order Book Events,” 2014.** Develops an empirical relationship between order-book event imbalance and price changes. Useful for OFI definition and empirical testing, not a guarantee of out-of-sample predictive power. [DOI](https://doi.org/10.1093/jjfinec/nbt003)
+- **PRIMARY — Makarov and Schoar, “Trading and Arbitrage in Cryptocurrency Markets,” 2020.** Studies cryptocurrency market segmentation and cross-market arbitrage frictions. Relevant to why venue prices can diverge and why apparent arbitrage may not be executable. [DOI](https://doi.org/10.1016/j.jfineco.2019.07.001)
+- **PRIMARY — Hasbrouck, “One Security, Many Markets: Determining the Contributions to Price Discovery,” 1995.** Introduces an information-share framework for decomposing contributions to price discovery. [DOI](https://doi.org/10.1111/j.1540-6261.1995.tb05169.x)
+- **PRIMARY — Hayashi and Yoshida, “On Covariance Estimation of Non-Synchronously Observed Diffusion Processes,” 2005.** Develops covariance estimation for asynchronously observed processes. It does not solve clock drift or stale-data problems. [DOI](https://doi.org/10.3150/bj/1116340299)
+- **PRIMARY — Bacry, Mastromatteo, and Muzy, “Hawkes Processes in Finance,” 2015.** Reviews self-exciting point-process models and financial applications. [arXiv](https://arxiv.org/abs/1502.04592)
+- **PRIMARY — Zhang, Zohren, and Roberts, “DeepLOB: Deep Convolutional Neural Networks for Limit Order Books,” 2019.** Proposes a deep architecture for limit-order-book prediction. Results on one dataset do not establish transfer to another venue or crypto regime. [arXiv](https://arxiv.org/abs/1808.03668)
+- **PRIMARY — Almgren and Chriss, “Optimal Execution of Portfolio Transactions,” 2001.** Formalizes a risk-cost trade-off for execution trajectories. [DOI](https://doi.org/10.21314/JOR.2001.041)
+- **PRIMARY — Bailey, Borwein, López de Prado, and Zhu, “The Probability of Backtest Overfitting,” 2017.** Develops a framework for assessing strategy-selection overfitting using combinatorial splits. [SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2326253)
+- **PRIMARY — Bailey and López de Prado, “The Deflated Sharpe Ratio,” 2014.** Adjusts Sharpe-ratio inference for non-normality and multiple testing. [SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551)
+- **PRIMARY — Easley, López de Prado, and O’Hara, “Flow Toxicity and Liquidity in a High-frequency World,” 2012.** Introduces and discusses VPIN-related flow-toxicity ideas; interpretation and later criticism must be considered. [DOI](https://doi.org/10.3905/jpm.2012.39.1.053)
+- **SOURCE VERIFICATION REQUIRED — Crypto-specific work on perpetual-futures funding, liquidations, options dealer exposure, and crypto cross-venue price discovery.** Search the original publication or author repository before using a paper as support for a production claim. Do not substitute a blog post for a primary source.
+
+### 🔗 Official / Primary technical sources
+
+- Delta Exchange documentation: [https://docs.delta.exchange/](https://docs.delta.exchange/)
+- Deribit documentation: [https://docs.deribit.com/](https://docs.deribit.com/)
+- CME cryptocurrency markets: [https://www.cmegroup.com/markets/cryptocurrencies.html](https://www.cmegroup.com/markets/cryptocurrencies.html)
+- CCXT manual: [https://github.com/ccxt/ccxt/wiki/Manual](https://github.com/ccxt/ccxt/wiki/Manual)
+- scikit-learn documentation: [https://scikit-learn.org/stable/](https://scikit-learn.org/stable/)
+- XGBoost documentation: [https://xgboost.readthedocs.io/](https://xgboost.readthedocs.io/)
+- LightGBM documentation: [https://lightgbm.readthedocs.io/](https://lightgbm.readthedocs.io/)
+
+The documentation roots above are not a substitute for the exact endpoint, schema, contract, or API-version page used by the implementation. Record the exact page and retrieval date in the codebase’s source manifest.
+
+---
+
+# CALCULATION AUDIT CARDS
+
+## Order-Book Imbalance
+
+### 📚 Books
+
+- Harris, *Trading and Exchanges* — relevant to displayed liquidity and order-book interpretation. Publisher details: **SOURCE VERIFICATION REQUIRED**.
+
+### 🧮 Mathematical Concept
+
+**Name:** Top-of-book size imbalance.
+
+\[
+I_t=\frac{q^b_t-q^a_t}{q^b_t+q^a_t}.
+\]
+
+- \(q^b_t\): best-bid displayed quantity.
+- \(q^a_t\): best-ask displayed quantity.
+- Units: quantities must use the same unit—base asset, contracts of the same instrument, or quote notional.
+- Sign: positive means displayed bid size exceeds ask size under this definition.
+- Range: \([-1,1]\) if quantities are nonnegative and denominator is positive.
+- Normalization: already normalized by total displayed size. Do not mix unit conventions before calculating it.
+- Required data: synchronized best bid/ask price and size.
+- Timestamp: same book state and sequence version.
+- Edge case: if both sizes are zero, the value is undefined; return invalid, not zero.
+- Assumption: displayed size is accurately reconstructed and sufficiently fresh.
+
+**Example:** \(q^b=12\) BTC and \(q^a=8\) BTC gives \(I=(12-8)/(12+8)=0.2\).
+
+A multi-level version may weight levels:
+
+\[
+I_t^{(K)}=
+\frac{\sum_{k=1}^K w_kQ^b_{k,t}-\sum_{k=1}^K w_kQ^a_{k,t}}
+{\sum_{k=1}^K w_kQ^b_{k,t}+\sum_{k=1}^K w_kQ^a_{k,t}},
+\]
+
+where \(w_k\) is a documented distance or level weight. Weights must not be selected using test-period performance.
+
+### 🤖 Relevance to Our Algo
+
+Delta order-book data can supply this feature to `InstitutionalScorer`. The feature must be invalidated when book sequence state, freshness, or contract units fail validation. It cannot directly create an order; Risk Gates and Execution Gates remain independent.
+
+### ⚠️ Audit Points
+
+- Confirm whether sizes are base quantity, contracts, or quote notional.
+- Do not compare imbalance across instruments before multiplier conversion.
+- Detect zero denominators, crossed books, stale snapshots, and sequence gaps.
+- Preserve raw bid and ask sizes alongside normalized imbalance.
+- Compare top-of-book and multi-level versions.
+- Check for feature leakage from book snapshots received after the decision timestamp.
+
+### ❌ Common Misinterpretations
+
+- Positive imbalance is not a universal buy signal.
+- A visible order may be canceled before execution.
+- Imbalance does not reveal queue priority, hidden liquidity, or the identity of the trader.
+
+### 🧪 Validation Plan
+
+Evaluate incremental prediction of future mid-price change and executable net return conditional on spread, depth, volatility, and regime. Compare against a baseline containing only recent returns and spread. Use chronological out-of-sample tests and realistic signal-to-order latency.
+
+## Cumulative Volume Delta (CVD)
+
+### 🧮 Mathematical Concept
+
+**Name:** Signed trade-volume accumulation.
+
+\[
+\Delta V_t=\sum_{i\in[t_0,t_1]}s_i v_i,
+\qquad
+CVD_t=CVD_{t-1}+\Delta V_t.
+\]
+
+- \(v_i\): trade quantity in base, contracts, or quote notional.
+- \(s_i\): documented aggressor-side sign, commonly \(+1\) for buyer-initiated and \(-1\) for seller-initiated.
+- Units: same as \(v_i\); CVD is not dimensionless.
+- Sign: depends on actual venue semantics. Confirm whether the feed reports buyer-maker or buyer-taker; do not infer from field names alone.
+- Normalization: possible choices include signed-volume ratio
+  \[
+  CVD\_ratio=\frac{\sum_i s_iv_i}{\sum_i v_i}
+  \]
+  or signed notional divided by total notional. State window and reset rule.
+- Required data: unique trades, side/aggressor indicator, quantity, instrument multiplier if applicable.
+- Timestamp: exchange event time for event aggregation plus local receive time for latency diagnostics.
+- Edge cases: duplicate trade IDs, corrected trades, missing aggressor side, inverse contracts, and zero total volume.
+
+**Example:** buyer-initiated volume \(15\) contracts and seller-initiated volume \(11\) contracts gives \(\Delta V=4\) contracts; the normalized ratio is \(4/26\approx0.154\).
+
+### 🤖 Relevance to Our Algo
+
+CVD is derived from Delta trades. Store the raw signed-volume increments as well as each cumulative series. A cumulative value must have a defined reset boundary—session, rolling window, or process restart—and must not reset silently on reconnect.
+
+### ⚠️ Audit Points
+
+- Deduplicate using venue trade identifiers where available.
+- Reconcile streaming and historical trade aggregates.
+- Verify aggressor-side convention with sampled raw messages.
+- Convert contract quantities before aggregating across instruments.
+- Do not let a restart create a discontinuity that is interpreted as market flow.
+- Do not use a future-revised trade record in a historical feature as if it were known live.
+
+### ❌ Common Misinterpretations
+
+Positive CVD is not guaranteed upward pressure. It can represent aggressive buying absorbed by passive supply, buying into a local high, or a market-wide hedge.
+
+### 🧪 Validation Plan
+
+Test future executable returns and markouts conditional on CVD change, OFI, price change, depth, and volatility. Include a test of whether CVD adds information beyond raw signed flow and recent returns.
+
+## Order-Flow Imbalance (OFI)
+
+### 📄 Academic Paper
+
+- Cont, Kukanov, and Stoikov, “The Price Impact of Order Book Events,” 2014. [DOI](https://doi.org/10.1093/jjfinec/nbt003). The paper studies an event-based order-book imbalance measure and its relationship with price changes. Implementations must preserve the event definition and units used in their own code.
+
+### 🧮 Mathematical Concept
+
+**Name:** Best-quote event OFI contribution.
+
+\[
+e_n =
+\mathbf{1}_{P^B_n\ge P^B_{n-1}}q^B_n
+-\mathbf{1}_{P^B_n\le P^B_{n-1}}q^B_{n-1}
+-\mathbf{1}_{P^A_n\le P^A_{n-1}}q^A_n
++\mathbf{1}_{P^A_n\ge P^A_{n-1}}q^A_{n-1},
+\]
+
+\[
+OFI_{[t_0,t_1]}=\sum_{n:t_n\in[t_0,t_1]}e_n.
+\]
+
+- \(P^B,P^A\): best bid and ask prices.
+- \(q^B,q^A\): best bid and ask sizes.
+- Units: same as book quantity.
+- Sign: positive means net bid-side strengthening or ask-side weakening under this convention.
+- Normalization: raw OFI, OFI divided by total depth, or OFI divided by traded volume are different features; do not call them the same value.
+- Required raw data: ordered best-quote events with prices and sizes.
+- Timestamp: event timestamps and sequence numbers; aggregate by a declared event-time or clock-time interval.
+- Assumptions: correct event ordering and valid book reconstruction.
+- Edge cases: unchanged quote, price-level move, snapshot replacement, size correction, or missing event. Define behavior explicitly.
+
+### 🧪 Independent validation
+
+Rebuild OFI twice: once from the production event pipeline and once from a separate raw-message replay implementation. Compare event-level \(e_n\), window aggregates, and outputs across reconnects. Then test predictive contribution using only timestamps available before the simulated order decision.
+
+## Realized Volatility
+
+### 🧮 Mathematical Concept
+
+**Name:** Realized variance and volatility from log returns.
+
+\[
+r_i=\ln(P_i/P_{i-1}),\qquad
+RV=\sum_{i=1}^n r_i^2,\qquad
+\sigma_{\text{realized}}=\sqrt{RV}.
+\]
+
+- \(P_i\): specified price—trade, mid, mark, or index. Do not mix sources.
+- Units: returns and realized volatility are dimensionless over the sample interval.
+- Annualization: if there are \(A\) observations per year under the sampling design,
+  \[
+  \sigma_{\text{ann}}=\sqrt{A}\,\sigma_{\text{per period}}.
+  \]
+  \(A\) must match the sampling interval and calendar convention.
+- Timestamp: fixed and documented sampling rule; handle missing intervals and exchange outages explicitly.
+- Assumptions: sampling prices are comparable and the return definition is consistent.
+- Edge cases: zero or invalid prices; stale prices; microstructure noise at overly fine sampling; discontinuities across missing data.
+
+**Audit:** compare trade-price and mid-price estimates, test sensitivity to sampling frequency, document annualization convention, and do not forward-fill a stale price without flagging the resulting artificial zero return.
+
+## Basis
+
+### 🧮 Mathematical Concept
+
+**Name:** Spot–derivative basis.
+
+\[
+B_t=F_t-S_t,\qquad
+b_t=\frac{F_t-S_t}{S_t}.
+\]
+
+- \(F_t\): derivative price; \(S_t\): corresponding spot reference.
+- \(B_t\): quote currency per base unit.
+- \(b_t\): dimensionless.
+- Annualized fixed-maturity simple basis:
+  \[
+  b_{\text{ann}}=\frac{F/S-1}{T},
+  \]
+  where \(T\) is years to expiry.
+- Required data: matched underlying, price convention, timestamp, maturity, settlement currency, and contract type.
+- Sign: positive means derivative trades above spot under this formula.
+- Assumptions: comparable underlying and synchronized prices. An index and a spot trade from a different constituent set may not be directly comparable.
+- Edge cases: no fixed expiry for perpetuals; near-zero or stale spot; inverse contracts; contract prices quoted in different currencies.
+
+**Example:** \(F=50{,}100\), \(S=50{,}000\) gives \(B=100\) and \(b=0.002=0.2\%\).
+
+**Independent validation:** compute from a second source or independent raw-price join; manually inspect selected timestamps; compare both raw prices and derived basis.
+
+## Funding
+
+### 🧮 Mathematical Concept
+
+**Name:** Funding cash flow for a position.
+
+Under the convention “positive funding means longs pay shorts”:
+
+\[
+CF_k=-s_kN_k f_k,
+\]
+
+where \(s_k=+1\) for long and \(-1\) for short, \(N_k\) is the exchange-defined funding notional, and \(f_k\) is the decimal rate for one payment interval.
+
+- Units: quote currency per funding event.
+- Sign: positive \(CF\) means cash received by the position.
+- Normalization: report rate per interval and any annualization separately.
+- Required data: rate, settlement timestamp, position side/size, notional definition, and contract mechanics.
+- Timestamp: use the funding event/settlement time, not just the time an API returned the value.
+- Assumptions: correct sign convention, rate unit, and applicable position at settlement.
+- Edge cases: capped rates, missing settlement records, position changes around the settlement instant, and inverse-contract notional.
+
+**Example:** long position, \(N=\$10{,}000\), \(f=0.0001\) gives \(CF=-\$1\) for that event under the stated convention.
+
+**Audit:** reproduce cash flows from account statements or exchange records. Never infer paid funding solely from a charted rate.
+
+## Open Interest Changes
+
+### 🧮 Mathematical Concept
+
+**Name:** Contract and notional OI change.
+
+\[
+\Delta OI_t=OI_t-OI_{t-1},\qquad
+\%\Delta OI_t=\frac{OI_t-OI_{t-1}}{OI_{t-1}}.
+\]
+
+- Units: contracts or instrument-defined units.
+- Sign: positive means reported OI increased, not that a net long position was created.
+- Normalization: contract change, percentage change, and estimated quote notional are separate outputs.
+- Required data: OI, contract multiplier, instrument type, reference price if converting to notional.
+- Timestamp: OI observation time and publication/update time; these may differ.
+- Edge cases: \(OI_{t-1}=0\), stale snapshots, expiry/roll, contract redenomination, and changes in API aggregation.
+
+For linear contracts, estimated notional may be contracts × multiplier × price, if that matches the contract specification. Inverse contracts require their own formula.
+
+**Interpretation limit:** every outstanding contract has both a long and a short. OI does not identify participant direction or dealer inventory.
+
+## Liquidation Metrics
+
+### 🧮 Mathematical Concept
+
+**Name:** Reported liquidation notional by side and window.
+
+\[
+L^{\text{buy}}_{[t_0,t_1]}=\sum_{i\in[t_0,t_1],\,side_i=\text{buy}}n_i,
+\qquad
+L^{\text{sell}}_{[t_0,t_1]}=\sum_{i\in[t_0,t_1],\,side_i=\text{sell}}n_i.
+\]
+
+- \(n_i\): liquidation notional converted using verified contract mechanics.
+- Units: quote currency per window.
+- Sign: “buy” and “sell” must be defined as liquidation order side, not presumed position direction.
+- Normalization: raw notional, share of volume, or share of OI are distinct metrics.
+- Required data: venue liquidation event, instrument, size, price or notional, timestamp, and side semantics.
+- Timestamp: event time and receipt time. Record feed delay.
+- Assumptions: feed coverage and event definitions are known.
+- Edge cases: duplicated events, aggregation, partial liquidation, delayed reporting, and missing venue activity.
+
+**Failure mode:** public liquidation feeds may be incomplete or use a different side/size convention than expected. Validate samples against exchange account or trade records where legally and operationally available.
+
+## Kyle Lambda
+
+### 🧮 Mathematical Concept
+
+**Name:** Linear price-impact coefficient.
+
+\[
+r_{t,t+h}=\alpha+\lambda_h x_{t,t+h}+\epsilon_{t,h}.
+\]
+
+- \(r\): return or price change—choose one.
+- \(x\): signed flow in contracts, base units, or quote notional.
+- \(\lambda_h\): return-per-flow or price-per-flow.
+- Sign: signed flow positive for the declared buy convention.
+- Normalization: do not combine different flow units; report coefficient and sample window.
+- Required data: matched price and signed-flow intervals, with no future information.
+- Timestamp: interval boundaries must be consistent; overlapping intervals create dependent regression errors.
+- Assumptions: linear approximation over the sample range, stable market state, and adequately controlled confounders.
+- Edge cases: zero flow, extreme-flow outliers, heteroskedasticity, reverse causality, and regime shifts.
+
+Use heteroskedasticity/autocorrelation-consistent inference or block bootstrap where suitable. Estimate by venue, instrument, participation, and regime; do not treat \(\lambda\) as a permanent market constant.
+
+## Market Impact and Implementation Shortfall
+
+### 🧮 Mathematical Concept
+
+**Name:** Signed implementation shortfall relative to decision price.
+
+For signed quantity \(Q\), with \(Q>0\) for a buy and \(Q<0\) for a sell:
+
+\[
+IS=Q(P_{\text{exec}}-P_{\text{decision}})+C_{\text{fees}}+C_{\text{other}}.
+\]
+
+- Units: quote currency.
+- Under this signed convention, adverse price movement increases cost for either side.
+- Partial fills: calculate filled-quantity shortfall and separately measure opportunity cost for unfilled quantity.
+- Benchmark: decision mid, arrival mid, decision limit, or another documented price.
+- Required data: decision timestamp/price, order instructions, acknowledgments, fills, fees, cancels, and terminal benchmark.
+- Timestamp: preserve decision, send, acknowledge, fill, cancel-request, and cancel-confirmation times.
+- Assumptions: benchmark and sign convention apply consistently.
+- Failure modes: omitted fees, double-counted spread, using final bar close as decision price, ignored rejected orders, and assigning fills before venue acknowledgment.
+
+A stylized square-root impact model is:
+
+\[
+I(Q)\approx Y\sigma\sqrt{Q/V},
+\]
+
+where \(Q/V\) is dimensionless participation over a declared horizon and \(\sigma\) is volatility over the same horizon. \(Y\) is fitted empirically; it is not a universal constant.
+
+**Independent validation:** reconcile order-level cost with venue fills and statements; calculate a second implementation from raw execution records.
+
+---
+
+# OPTIONS CALCULATION AUDIT CARDS
+
+## Black–Scholes
+
+### 📄 Academic Paper
+
+- **PRIMARY — Black and Scholes, “The Pricing of Options and Corporate Liabilities,” 1973.** Establishes the classic continuous-time option-pricing framework under restrictive assumptions. [DOI](https://doi.org/10.1086/260062)
+
+### 🧮 Mathematical Concept
+
+For a European call with continuous yield \(q\):
+
+\[
+C=S e^{-qT}N(d_1)-K e^{-rT}N(d_2),
+\]
+
+\[
+d_1=\frac{\ln(S/K)+(r-q+\tfrac12\sigma^2)T}{\sigma\sqrt T},
+\qquad
+d_2=d_1-\sigma\sqrt T.
+\]
+
+- \(S\): spot price; \(K\): strike; \(T\): time to expiry in years.
+- \(r,q\): continuously compounded annual rates.
+- \(\sigma\): annualized decimal volatility.
+- \(N\): standard-normal CDF; \(\phi\): standard-normal density.
+- Price units: same currency per underlying unit as \(S,K\), subject to contract multiplier.
+- Assumptions: European exercise, lognormal diffusion, continuous hedging, constant volatility/rate, and no arbitrage under the model.
+- Crypto caveats: settlement asset, forward/index construction, discrete funding, contract payoff, and venue quote conventions may not match textbook assumptions.
+
+## Black–Scholes Greeks
+
+Under the preceding spot model:
+
+\[
+\Delta_C=e^{-qT}N(d_1),\qquad
+\Delta_P=e^{-qT}(N(d_1)-1),
+\]
+
+\[
+\Gamma=\frac{e^{-qT}\phi(d_1)}{S\sigma\sqrt T},
+\]
+
+\[
+Vega=S e^{-qT}\phi(d_1)\sqrt T,
+\]
+
+\[
+\Theta_C=
+-\frac{S e^{-qT}\phi(d_1)\sigma}{2\sqrt T}
+-rKe^{-rT}N(d_2)+qSe^{-qT}N(d_1),
+\]
+
+\[
+\rho_C=KTe^{-rT}N(d_2).
+\]
+
+For a put:
+
+\[
+\Theta_P=
+-\frac{S e^{-qT}\phi(d_1)\sigma}{2\sqrt T}
++rKe^{-rT}N(-d_2)-qSe^{-qT}N(-d_1),
+\]
+
+\[
+\rho_P=-KTe^{-rT}N(-d_2).
+\]
+
+- Delta: option-price units per one price unit, before contract multiplier.
+- Gamma: delta change per one price unit.
+- Vega: price change per 1.00 absolute volatility change. For one IV percentage point, multiply by \(0.01\).
+- Theta: calendar-time change under the formula’s convention. Confirm whether implementation reports per year, day, or hour.
+- Rho: price change per 1.00 rate change.
+- Puts and calls can have positive long-option gamma; their delta differs.
+- Numerical edge cases: \(T\to0\), \(\sigma\to0\), extreme moneyness, underflow in tails, invalid prices, and rate/volatility expressed as percent rather than decimal.
+
+## Black–76
+
+### 📄 Academic Paper
+
+- **PRIMARY — Black, “The Pricing of Commodity Contracts,” 1976.** Develops the option-on-futures pricing framework. [DOI](https://doi.org/10.1016/0304-405X(76)90024-6)
+
+### 🧮 Mathematical Concept
+
+\[
+C=e^{-rT}[FN(d_1)-KN(d_2)],
+\]
+
+\[
+d_1=\frac{\ln(F/K)+\tfrac12\sigma^2T}{\sigma\sqrt T},
+\qquad d_2=d_1-\sigma\sqrt T.
+\]
+
+- \(F\): forward/futures price under the chosen convention.
+- \(K,T,r,\sigma\): strike, time in years, discount rate, annualized decimal IV.
+- Forward delta:
+  \[
+  \frac{\partial C}{\partial F}=e^{-rT}N(d_1).
+  \]
+- Forward gamma:
+  \[
+  \frac{\partial^2 C}{\partial F^2}
+  =e^{-rT}\frac{\phi(d_1)}{F\sigma\sqrt T}.
+  \]
+- Vega:
+  \[
+  \frac{\partial C}{\partial\sigma}
+  =e^{-rT}F\phi(d_1)\sqrt T.
+  \]
+
+These are forward Greeks. Converting them into spot Greeks requires the forward/spot relationship and its assumptions. Do not compare a forward gamma from one vendor with a spot gamma from another without conversion.
+
+## Implied Volatility
+
+**Name:** Market-implied volatility.
+
+Solve:
+
+\[
+V_{\text{model}}(\sigma;S,F,K,T,r,\ldots)-V_{\text{market}}=0.
+\]
+
+- Quote choice: bid, ask, midpoint, mark, or last trade must be stated.
+- Units: output should be stored as decimal annualized volatility; display percentage only at presentation boundaries.
+- Root method: use a bracketed method when possible; Newton iteration alone can diverge where vega is small.
+- Required raw data: option price/quote, underlying or forward, strike, expiry, rates/discounting, settlement convention.
+- Timestamp: option quote and underlying/forward must be synchronized within a defined tolerance.
+- Edge cases: price outside no-arbitrage bounds, zero/negative bid, crossed market, zero vega, stale quote, expiry at or past current time.
+- Normalization: never confuse 0.65 decimal IV with 0.65%, or with 65%.
+- Independent validation: reprice the solved IV and check residual against a tolerance tied to tick size and spread; compare with an independent implementation.
+
+## Vanna and Charm
+
+### 🧮 Mathematical Concept
+
+**Vanna:**
+
+\[
+Vanna=\frac{\partial\Delta}{\partial\sigma}
+=\frac{\partial Vega}{\partial S}.
+\]
+
+For the no-dividend Black–Scholes call, using \(\sigma\) as decimal volatility:
+
+\[
+Vanna=\phi(d_1)\left(-\frac{d_2}{\sigma}\right).
+\]
+
+This formula is model- and convention-specific. Confirm it against the exact pricing model and Greek definitions in use.
+
+**Charm:**
+
+\[
+Charm=\frac{\partial\Delta}{\partial t}
+\]
+
+when \(t\) means calendar time increasing. If the implementation differentiates with respect to time-to-expiry \(\tau=T-t\), then:
+
+\[
+\frac{\partial\Delta}{\partial t}
+=-\frac{\partial\Delta}{\partial\tau}.
+\]
+
+- Units for Vanna: delta per 1.00 decimal-volatility change.
+- Units for Charm: delta per year/day according to implementation.
+- Finite-difference validation:
+  \[
+  Vanna\approx\frac{\Delta(S,\sigma+\varepsilon)-\Delta(S,\sigma-\varepsilon)}
+  {2\varepsilon},
+  \]
+  \[
+  Charm\approx\frac{\Delta(t+\delta)-\Delta(t-\delta)}{2\delta}.
+  \]
+- Keep all other inputs fixed during a finite difference.
+- Choose \(\varepsilon,\delta\) large enough to avoid floating-point noise but small enough for a local derivative.
+- Never combine an API Greek with an internally calculated exposure until per-volatility-point and time conventions agree.
+
+## GEX, Dollar GEX, Dealer Gamma Exposure, and Zero Gamma
+
+### Definitions that must remain separate
+
+1. **Gamma:** curvature of one option’s value with respect to an underlying price:
+   \[
+   \Gamma=\frac{\partial^2 V}{\partial S^2}.
+   \]
+2. **Gamma exposure (GEX):** an aggregate of gamma across contracts under a declared position sign and price-move convention.
+3. **Dealer gamma exposure:** GEX calculated using a dealer-position estimate or assumption. Public OI alone does not reveal dealer inventory.
+4. **Gamma flip / zero gamma:** a price \(S^*\) at which a chosen aggregate exposure function equals zero:
+   \[
+   GEX(S^*)=0.
+   \]
+   This is a model-dependent root, not an observed market level.
+
+### 🧮 Mathematical Concept
+
+For contract \(i\), one possible dollar-notional change convention is:
+
+\[
+GEX_{\$,\;1\%}
+=\sum_i z_i\,OI_i\,M_i\,\Gamma_i\,S_i^2(0.01).
+\]
+
+- \(z_i\): assumed signed position per contract. \(+1\) means long option; \(-1\) short, under this convention.
+- \(OI_i\): open interest in contracts.
+- \(M_i\): underlying units represented by one contract for the relevant Greek convention.
+- \(\Gamma_i\): delta change per 1-unit move in the selected underlying price.
+- \(S_i\): selected spot or forward input in quote currency per underlying unit.
+- \(0.01\): a 1% relative price change.
+- Output: approximate change in quote-currency delta hedge notional for a 1% underlying move under these assumptions.
+
+For a \$1 absolute underlying move:
+
+\[
+GEX_{\$,\;1\$}
+=\sum_i z_i\,OI_i\,M_i\,\Gamma_i\,S_i.
+\]
+
+For change in underlying delta units rather than quote-currency notional, the factor \(S_i\) is omitted. These conventions are not interchangeable. Name the output field accordingly.
+
+### Call/put treatment
+
+Long European vanilla calls and puts generally have positive gamma in standard models. Call-versus-put type does **not** automatically determine the sign of gamma exposure. The sign comes from whether the relevant holder is assumed long or short. OI does not reveal that sign.
+
+### Spot versus forward
+
+- Use spot gamma only if the Greeks were calculated with spot as the risk factor.
+- Use forward gamma only if the pricing and hedge convention use the relevant forward.
+- Do not multiply a forward Greek by spot factors as though it were a spot Greek without an explicit conversion.
+- For options on futures or inverse/coin-settled options, payoff units and hedge units can differ; contract-specific treatment is required.
+
+### Aggregation and data controls
+
+Before summing:
+
+1. Verify underlying identity and quote currency.
+2. Verify expiry timestamp and instrument type.
+3. Verify OI units and multiplier.
+4. Verify gamma source and risk-factor convention.
+5. Verify spot/forward input and timestamp.
+6. Remove duplicates using canonical instrument identifiers.
+7. Flag missing gamma; never silently substitute zero.
+8. Flag stale OI and stale IV separately.
+9. Do not combine incompatible settlement assets without currency conversion.
+10. State included expiry set, moneyness filters, and aggregation timestamp.
+
+### Normalization
+
+Possible outputs include raw dollar gamma per 1% move, dollar gamma per \$1 move, or exposure normalized by a declared scale. A normalized number is not comparable unless the denominator and contract universe match. Store raw contract-level contributions so aggregate normalization can be audited.
+
+### Zero-gamma calculation
+
+A typical procedure is:
+
+1. Choose signed contract exposures \(z_iOI_iM_i\).
+2. Recalculate \(\Gamma_i(S)\) over a spot grid using a declared volatility-surface rule.
+3. Aggregate \(GEX(S)\) using one consistent output convention.
+4. Locate sign changes and interpolate roots.
+5. Report no root, one root, or multiple roots; do not force a root.
+6. Repeat under alternative dealer-sign assumptions, expiry sets, surface rules, and data cutoffs.
+
+If the implementation holds IV constant while changing spot, that assumption must be stated. If it moves along a volatility surface, specify the surface interpolation and moneyness coordinate.
+
+### ⚠️ Audit Points
+
+- Validate Greeks with finite differences.
+- Validate multipliers against official contract specifications.
+- Track OI age and chain completeness.
+- Confirm IV is decimal or percentage, and Greeks use the same convention.
+- Test duplicate instruments and expired options.
+- Report contract-level signed contribution and aggregate.
+- Sensitivity-test \(z_i\); public OI does not identify dealer positions.
+- Do not treat a zero root as support/resistance or a trading trigger by itself.
+
+### ❌ Common Misinterpretations
+
+- “Positive GEX = bullish” is not a universal rule.
+- “Negative GEX = bearish” is not a universal rule.
+- Gamma itself is not dealer inventory.
+- OI does not identify the dealer’s side.
+- A gamma flip is not a guaranteed market-structure boundary.
+- A high aggregate can be dominated by stale or incorrectly scaled contracts.
+
+### 🧪 Validation Plan
+
+Compare a contract-level implementation with an independent options pricer and independently sourced instrument metadata. Test the historical feature using only data available at that historical timestamp. Evaluate whether it adds out-of-sample information beyond spot returns, realized volatility, funding, OI, and liquidity. Run sign-assumption and chain-subset sensitivity tests. Reject a purported edge if it depends on one unverified dealer-position assumption.
+
+## Max Pain
+
+### 🧮 Mathematical Concept
+
+For candidate settlement price \(S\), one simplified aggregate intrinsic payout under OI is:
+
+\[
+Payout(S)=
+\sum_{i\in Calls}OI_iM_i\max(S-K_i,0)
++
+\sum_{i\in Puts}OI_iM_i\max(K_i-S,0).
+\]
+
+“Max pain” is:
+
+\[
+S_{\text{MP}}=\arg\min_S Payout(S).
+\]
+
+This calculation assumes the OI represents relevant positions and uses the chosen multiplier and settlement convention. It does not identify who owns options, account for dynamic hedges, or establish a price target.
+
+**Audit:** confirm OI timestamp, strikes, multipliers, settlement terms, and payoff currency. Reproduce with an independent implementation. Test any empirical price relationship out of sample against matched non-expiry periods and transaction costs.
+
+---
+
+# RISK AND PERFORMANCE CALCULATION AUDIT CARDS
+
+## Expected Value
+
+**Name:** Conditional expected net P&L.
+
+\[
+EV_{\text{net}}(X)=
+\sum_j P(Y=j\mid X)\,E[\Pi_j\mid X]
+-E[C\mid X].
+\]
+
+- Units: quote currency per trade, per unit, or per horizon—declare which.
+- Include fill probability and partial-fill outcomes. A signal’s directional expected return is not the same as expected strategy P&L.
+- Avoid subtracting a cost twice if it is already embedded in \(\Pi_j\).
+- Validate probabilities and payoffs on chronological out-of-sample samples; report uncertainty and conditioning regime.
+
+## Sharpe Ratio
+
+**Name:** Annualized excess-return Sharpe.
+
+\[
+\widehat{SR}=\sqrt{A}\frac{\bar r-r_f}{s_r}.
+\]
+
+- \(r\): periodic strategy return; \(r_f\): matching-period risk-free or financing benchmark.
+- \(A\): periods per year under the chosen sampling schedule.
+- Units: conventionally dimensionless.
+- Sign: positive means average excess return is positive.
+- Assumptions: annualization by \(\sqrt A\) is most defensible under weak serial dependence and stable variance.
+- Edge cases: zero volatility; serial correlation; overlapping positions; stale marking; strategy selection across many trials.
+- Audit: calculate on net returns; separately report trade-level and calendar-time results; estimate confidence intervals with dependence-aware methods.
+
+## Sortino Ratio
+
+**Name:** Return relative to downside deviation.
+
+\[
+Sortino=\sqrt A\frac{\bar r-MAR}{DD_{\text{down}}},
+\qquad
+DD_{\text{down}}=
+\sqrt{\frac1N\sum_{t=1}^N\min(r_t-MAR,0)^2}.
+\]
+
+- \(MAR\): minimum acceptable return for the observation period.
+- Define whether denominator includes all periods or only downside periods; implementations differ.
+- Sortino can look attractive when downside observations are few. Report sample length and tail metrics alongside it.
+
+## VaR and Expected Shortfall
+
+For losses \(L\), with larger values representing worse losses:
+
+\[
+VaR_\alpha(L)=\inf\{\ell:P(L\le\ell)\ge\alpha\}.
+\]
+
+For a continuous loss distribution:
+
+\[
+ES_\alpha=E[L\mid L\ge VaR_\alpha].
+\]
+
+For discrete data, specify the tail-mass convention. State horizon, confidence, portfolio valuation method, funding/fees, liquidation assumptions, and missing-data treatment. Backtest exceedances and tail behavior; a historical percentile does not protect against unobserved regimes.
+
+## Kelly Criterion
+
+For a binary payoff with win probability \(p\), net win multiple \(b\), and loss of one stake:
+
+\[
+f^*=\frac{bp-(1-p)}{b}.
+\]
+
+For general return \(R\), optimize:
+
+\[
+f^*=\arg\max_f E[\log(1+fR)]
+\]
+
+subject to \(1+fR>0\) in every allowed scenario. Kelly depends on calibrated probabilities and correctly specified tail losses. Use of a fractional Kelly multiplier does not repair biased probabilities, incorrect payoffs, liquidation risk, or regime shifts.
+
+---
+
+# ML CALCULATION AND TEMPORAL-VALIDATION AUDIT CARDS
+
+## Probability Calibration
+
+A forecast \(p_i\) is calibrated if among observations assigned probability near \(p\), the event frequency is near \(p\). Calibration is not discrimination: a model may rank outcomes well but give bad probabilities.
+
+Reliability bins:
+
+\[
+\widehat{p}_b=\frac{1}{|B_b|}\sum_{i\in B_b}p_i,\qquad
+\widehat{y}_b=\frac{1}{|B_b|}\sum_{i\in B_b}y_i.
+\]
+
+- \(p_i\): forecast probability.
+- \(y_i\in\{0,1\}\): realized label.
+- Use only temporally held-out data for calibration assessment.
+- Bins should be large enough for meaningful uncertainty intervals.
+- Report calibration by regime and time, not only globally.
+- Calibration transformations must be fitted within training/validation data, never on the final test set.
+
+## Log Loss and Brier Score
+
+**Log loss:**
+
+\[
+LL=-\frac1N\sum_{i=1}^N
+\left[y_i\ln(p_i)+(1-y_i)\ln(1-p_i)\right].
+\]
+
+**Brier score:**
+
+\[
+BS=\frac1N\sum_{i=1}^N(p_i-y_i)^2.
+\]
+
+- Both are dimensionless.
+- Clip probabilities only using a documented numerical epsilon, e.g. \(p\in[\varepsilon,1-\varepsilon]\); report clipping.
+- Log loss strongly penalizes confidently wrong predictions.
+- Brier score combines calibration and resolution.
+- Labels must be point-in-time correct and defined before the test.
+- Compare against base-rate and simple-model baselines.
+
+## Purged Cross-Validation
+
+Let sample \(i\) use features available by decision time \(t_i\) and a target interval \([t_i,t_i+h_i]\). If test data include interval \([a,b]\), remove training samples whose information/label windows overlap that test interval. Purging must also account for feature construction windows where those windows carry future information.
+
+**Implementation requirements:**
+
+1. Store decision timestamp, feature-information interval, and label interval for every sample.
+2. Split chronologically or with an explicitly defined combinatorial design.
+3. Purge training observations overlapping test information.
+4. Fit imputation, scaling, feature selection, and calibration only on each training fold.
+5. Ensure overlapping forward-return labels do not cross folds unnoticed.
+6. Preserve an untouched final holdout where feasible.
+
+Purging reduces a known leakage channel; it does not establish independence or remove all regime dependence.
+
+## Embargo
+
+An embargo excludes observations near a test interval after it ends, where dependence or overlapping feature/label windows could otherwise leak information.
+
+- Define the embargo in time or observations, not vaguely as “a buffer.”
+- Set its length from the maximum label horizon, feature lookback overlap, or empirically justified dependence horizon.
+- Record whether the embargo is applied before or after the test interval and which samples are excluded.
+- Sensitivity-test reasonable embargo lengths. No universal embargo duration is valid for all crypto sampling frequencies.
+
+## Probability of Backtest Overfitting (PBO)
+
+A CSCV-style procedure partitions data into groups, selects in-sample winners across splits, and measures their out-of-sample rank. If \(\omega\) is an out-of-sample percentile rank:
+
+\[
+\lambda=\log\left(\frac{\omega}{1-\omega}\right).
+\]
+
+A common PBO estimate is the fraction of evaluated splits with \(\lambda<0\). Exact results depend on split construction, strategy universe, and ranking metric. PBO does not fix unrealistic fills, omitted costs, data errors, or a future regime change.
+
+## Deflated Sharpe Ratio
+
+The DSR uses a probabilistic Sharpe calculation against a benchmark \(SR^*\) that accounts for selection among trials. One PSR approximation is:
+
+\[
+PSR(SR^*)=
+\Phi\left(
+\frac{(\widehat{SR}-SR^*)\sqrt{n-1}}
+{\sqrt{1-\hat{\gamma}_3\widehat{SR}
++\frac{\hat{\gamma}_4-1}{4}\widehat{SR}^2}}
+\right).
+\]
+
+- \(\widehat{SR}\): measured Sharpe under the source’s frequency convention.
+- \(SR^*\): benchmark Sharpe; DSR chooses a benchmark reflecting multiple testing.
+- \(n\): observation count.
+- \(\hat{\gamma}_3\): skewness.
+- \(\hat{\gamma}_4\): kurtosis under the implementation’s definition; confirm whether raw or excess kurtosis is used.
+- \(\Phi\): standard-normal CDF.
+- Assumptions: estimator conventions and sampling conditions must match the chosen method.
+- Required audit: preserve the number of strategy trials, parameter searches, assets, horizons, and feature variants—not only the selected winner.
+- DSR is not a replacement for chronological validation, execution simulation, or stress testing.
+
+---
+
+# CRYPTO-SPECIFIC RESEARCH GAPS AND EVIDENCE STANDARD
+
+## Perpetual futures, funding, and liquidation cascades
+
+### 📄 Research status
+
+There is relevant academic work on crypto market segmentation, derivatives, leverage, and volatility, but a general statement about funding or liquidation signals cannot be inferred from one paper. Any specific claim about predictive power must cite an instrument, venue, sample period, definition, and out-of-sample validation.
+
+- **PRIMARY — Makarov and Schoar, “Trading and Arbitrage in Cryptocurrency Markets,” 2020.** Useful evidence on market segmentation and arbitrage frictions, not a direct validation of the system’s funding or liquidation feature. [DOI](https://doi.org/10.1016/j.jfineco.2019.07.001)
+- **SOURCE VERIFICATION REQUIRED —** paper-level sources for a chosen perpetual instrument’s funding mechanics and liquidation feed semantics. Use exchange contract documents as the primary source for rules; use academic work for empirical effects.
+
+### 🧮 Required empirical design
+
+For a funding or liquidation hypothesis, define before testing:
+
+- Venue, contract, time period, and funding settlement schedule.
+- Funding variable in decimal per event, with cash-flow sign convention.
+- Liquidation side and notional convention.
+- Outcome horizon and executable price benchmark.
+- Conditioning variables: volatility, basis, OI, depth, spread, trend, and event size.
+- Fees, funding paid/received, and latency.
+- Train/test split and multiple-testing controls.
+
+Do not label a liquidation event “reversal” or “continuation” after seeing its outcome. Define the event and outcome rule first.
+
+## Crypto options and GEX research standard
+
+A GEX estimate based on public OI and an assumed dealer sign is an **implementation assumption**, not a measured dealer position. If dealer positioning is not independently observed, label the feature accordingly, for example:
+
+```text
+ASSUMED_SIGN_GEX
+```
+
+rather than:
+
+```text
+DEALER_GEX
+```
+
+Keep three values in storage:
+
+1. **Unsigned OI-weighted gamma** — descriptive, no dealer-side inference.
+2. **Assumption-conditioned signed exposure** — explicit \(z_i\) assumptions.
+3. **Sensitivity range** — results under alternative sign/coverage scenarios.
+
+---
+
+# FEATURE-TO-PRODUCTION CONTRACT
+
+Every feature entering `InstitutionalScorer` should have a machine-readable contract:
+
+```text
+feature_name
+definition_version
+source_venue
+instrument_identifier
+raw_field_names
+unit
+sign_convention
+normalization
+event_timestamp_field
+receive_timestamp_field
+maximum_age
+lookback
+missing_value_policy
+duplicate_policy
+contract_multiplier_version
+calculation_code_hash
+validation_status
+```
+
+A feature must be invalid—not zero—when its required data are stale, malformed, or out of specification. The scorer may then return an uncertainty state or `NO_TRADE`; it must not silently substitute a stale value.
+
+## Required separation of responsibilities
+
+```text
+Delta:
+  primary market-data and execution venue
+  spot/perpetual trades, book, CVD inputs, liquidity, orders, fills
+
+Deribit:
+  options chain, IV, Greeks, OI, volatility surface
+  cross-checks for GEX, Vanna, Charm
+  not an execution venue for this architecture
+
+Validated Data
+↓
+Validated Features
+↓
+InstitutionalScorer
+↓
+Risk Gates
+↓
+Execution Gates
+↓
+ORDER / NO_TRADE
+```
+
+Location labels remain:
+
+```text
+DISCOUNT
+PREMIUM
+EQUILIBRIUM
+NO_TRADE
+```
+
+A location label is not an instruction to trade. Risk Gates and Execution Gates can veto any score. Required-data freshness failure can force `NO_TRADE`.
+
+# MASTER AUDIT FRAMEWORK
+
+```text
+RAW DATA
+↓
+DATA QUALITY
+↓
+TIMESTAMP / SYNCHRONIZATION
+↓
+MATHEMATICAL FEATURE
+↓
+ECONOMIC HYPOTHESIS
+↓
+CONDITIONAL RELATIONSHIP
+↓
+CAUSALITY / LEAD-LAG
+↓
+INDEPENDENT INFORMATION
+↓
+REGIME TEST
+↓
+OUT-OF-SAMPLE TEST
+↓
+TRANSACTION COST
+↓
+EXECUTION FEASIBILITY
+↓
+RISK FEASIBILITY
+↓
+PAPER TEST
+↓
+PRODUCTION VALIDATION
+```
+
+> No feature gets promoted because it sounds institutional. It gets promoted only when its information content, causality, robustness, economic value, execution feasibility, and production reliability can be demonstrated.

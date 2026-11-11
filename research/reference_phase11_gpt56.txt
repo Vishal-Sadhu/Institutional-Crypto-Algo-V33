@@ -1,0 +1,1026 @@
+Neeche reference package diya gaya hai. Maine repo modify nahi kiya hai; ise Cursor agent reference_phase11_gpt56/ ke andar files ke roop mein save/adapt kar sakta hai.
+
+A. Architecture
+text
+
+
+reference_phase11_gpt56/
+├── models.py
+├── validation_core.py
+├── eventrisk_replay.py
+├── test_validation_core.py
+├── test_eventrisk_replay.py
+└── INTEGRATION_NOTES.md
+Design principles:
+
+Pure deterministic functions
+No database or repo-specific imports
+No wall-clock access
+Missing data fails closed
+No neutral fills
+No full Batch-1 scorer reconstruction
+Feature-level validation only
+EventRisk replay is funding-only
+Classification:
+
+text
+
+
+EXACT    = persisted value or deterministic exact reconstruction
+DERIVED  = deterministic value derived from verified persisted data
+PROXY    = approximation, not equivalent to production engine output
+BLOCKED  = cannot be reconstructed safely
+B. Complete reference Python modules
+models.py
+python
+
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any, Mapping, Optional, Sequence
+
+
+class ReconstructionClass(str, Enum):
+    EXACT = "EXACT"
+    DERIVED = "DERIVED"
+    PROXY = "PROXY"
+    BLOCKED = "BLOCKED"
+
+
+class JoinStatus(str, Enum):
+    JOINED = "JOINED"
+    MISSING = "MISSING"
+    INVALID = "INVALID"
+
+
+class ValidationStatus(str, Enum):
+    READY = "READY"
+    INSUFFICIENT_HISTORY = "INSUFFICIENT_HISTORY"
+    BLOCKED = "BLOCKED"
+
+
+class EventRiskState(str, Enum):
+    LOW = "LOW"
+    HIGH = "HIGH"
+    UNKNOWN = "UNKNOWN"
+    BLOCKED = "BLOCKED"
+
+
+class FundingUnit(str, Enum):
+    MILLISECONDS = "ms"
+    SECONDS = "s"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class FeatureSnapshot:
+    bucket_ts_ms: int
+    grid_ms: int
+    values: Mapping[str, float]
+    status: str = "OK"
+    src_lag_ms: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class LabelRow:
+    label_ts_ms: int
+    horizon_ms: int
+    return_bps: Optional[float]
+    high_bps: Optional[float] = None
+    low_bps: Optional[float] = None
+    status: str = "OK"
+
+
+@dataclass(frozen=True)
+class FundingRecord:
+    event_ts_ms: int
+    rate: float
+    next_funding_raw: int | float | None
+    next_funding_unit: FundingUnit
+
+
+@dataclass(frozen=True)
+class JoinResult:
+    status: JoinStatus
+    feature: Optional[FeatureSnapshot]
+    expected_bucket_ts_ms: Optional[int]
+    reason: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class ValidationSample:
+    anchor_ts_ms: int
+    horizon_ms: int
+    feature: FeatureSnapshot
+    label: LabelRow
+    signal: float
+
+
+@dataclass(frozen=True)
+class CurvePoint:
+    anchor_ts_ms: int
+    horizon_ms: int
+    edge: float
+    cumulative_edge: float
+
+
+@dataclass(frozen=True)
+class HistoryDecision:
+    status: ValidationStatus
+    valid_observations: int
+    first_ts_ms: Optional[int]
+    last_ts_ms: Optional[int]
+    span_ms: int
+    required_span_ms: int
+    reason: str
+
+
+@dataclass(frozen=True)
+class EventRiskResult:
+    state: EventRiskState
+    asof_ts_ms: int
+    funding: Optional[FundingRecord]
+    reason: str
+validation_core.py
+python
+
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from math import isnan
+from typing import Optional
+
+from .models import (
+    CurvePoint,
+    FeatureSnapshot,
+    HistoryDecision,
+    JoinResult,
+    JoinStatus,
+    LabelRow,
+    ValidationSample,
+    ValidationStatus,
+)
+
+PURGE_MS = 62_000
+DEFAULT_SETTLE_MS = 2_000
+DEFAULT_MIN_HISTORY_MS = 14 * 24 * 60 * 60 * 1000
+
+
+def require_positive_ms(value: int, name: str) -> None:
+    if value <= 0:
+        raise ValueError(f"{name} must be positive")
+
+
+def one_second_feature_bucket(anchor_ts_ms: int) -> int:
+    """Return the left edge B for a right-edge 1-second label at T."""
+    return anchor_ts_ms - 1_000
+
+
+def bucket_end_ms(bucket_ts_ms: int, grid_ms: int) -> int:
+    require_positive_ms(grid_ms, "grid_ms")
+    return bucket_ts_ms + grid_ms
+
+
+def select_closed_bucket(
+    anchor_ts_ms: int,
+    features: Iterable[FeatureSnapshot],
+) -> JoinResult:
+    """
+    Select the deterministic latest bucket whose interval ends at or before T.
+
+    This is not nearest-neighbor matching and never selects a future-ending bucket.
+    """
+    candidates = [
+        f for f in features
+        if f.grid_ms > 0 and bucket_end_ms(f.bucket_ts_ms, f.grid_ms) <= anchor_ts_ms
+    ]
+
+    if not candidates:
+        return JoinResult(
+            status=JoinStatus.MISSING,
+            feature=None,
+            expected_bucket_ts_ms=None,
+            reason="NO_BUCKET_ENDING_AT_OR_BEFORE_ANCHOR",
+        )
+
+    selected = max(
+        candidates,
+        key=lambda f: (bucket_end_ms(f.bucket_ts_ms, f.grid_ms), f.bucket_ts_ms),
+    )
+
+    return JoinResult(
+        status=JoinStatus.JOINED,
+        feature=selected,
+        expected_bucket_ts_ms=selected.bucket_ts_ms,
+    )
+
+
+def join_one_second_feature(
+    anchor_ts_ms: int,
+    feature: Optional[FeatureSnapshot],
+) -> JoinResult:
+    """
+    Exact 1-second causal join.
+
+    Correct bucket:
+        B = T - 1000
+
+    A feature bucket with bucket_ts_ms == T is rejected because it represents
+    [T, T+1000), which is future data relative to T.
+    """
+    expected = one_second_feature_bucket(anchor_ts_ms)
+
+    if feature is None:
+        return JoinResult(
+            status=JoinStatus.MISSING,
+            feature=None,
+            expected_bucket_ts_ms=expected,
+            reason="MISSING_REQUIRED_1S_BUCKET",
+        )
+
+    if feature.grid_ms != 1_000:
+        return JoinResult(
+            status=JoinStatus.INVALID,
+            feature=None,
+            expected_bucket_ts_ms=expected,
+            reason="FEATURE_GRID_IS_NOT_1S",
+        )
+
+    if feature.bucket_ts_ms != expected:
+        reason = (
+            "REJECTED_FUTURE_BUCKET"
+            if feature.bucket_ts_ms == anchor_ts_ms
+            else "WRONG_1S_BUCKET"
+        )
+        return JoinResult(
+            status=JoinStatus.INVALID,
+            feature=None,
+            expected_bucket_ts_ms=expected,
+            reason=reason,
+        )
+
+    return JoinResult(
+        status=JoinStatus.JOINED,
+        feature=feature,
+        expected_bucket_ts_ms=expected,
+    )
+
+
+def path_complete_at(
+    anchor_ts_ms: int,
+    horizon_ms: int,
+    settle_ms: int = DEFAULT_SETTLE_MS,
+) -> int:
+    require_positive_ms(horizon_ms, "horizon_ms")
+    if settle_ms < 0:
+        raise ValueError("settle_ms cannot be negative")
+    return anchor_ts_ms + horizon_ms + settle_ms
+
+
+def all_horizons_persist_ready_at(
+    anchor_ts_ms: int,
+    max_horizon_ms: int = 60_000,
+    settle_ms: int = DEFAULT_SETTLE_MS,
+) -> int:
+    return path_complete_at(anchor_ts_ms, max_horizon_ms, settle_ms)
+
+
+def is_raw_return_valid(label: LabelRow) -> bool:
+    return (
+        label.return_bps is not None
+        and not isnan(label.return_bps)
+        and label.status == "OK"
+    )
+
+
+def make_sample(
+    anchor_ts_ms: int,
+    horizon_ms: int,
+    feature: FeatureSnapshot,
+    label: LabelRow,
+    signal: float,
+) -> Optional[ValidationSample]:
+    """Return None rather than filling missing labels or features."""
+    if label.label_ts_ms != anchor_ts_ms:
+        return None
+    if label.horizon_ms != horizon_ms:
+        return None
+    if not is_raw_return_valid(label):
+        return None
+    if isnan(signal):
+        return None
+
+    return ValidationSample(
+        anchor_ts_ms=anchor_ts_ms,
+        horizon_ms=horizon_ms,
+        feature=feature,
+        label=label,
+        signal=signal,
+    )
+
+
+def pearson_ic(samples: Sequence[ValidationSample]) -> Optional[float]:
+    """
+    Narrow feature-level IC:
+        corr(signed_feature, raw_return_bps)
+
+    No return sign adjustment, MFE, or final_score transformation.
+    """
+    if len(samples) < 2:
+        return None
+
+    x = [s.signal for s in samples]
+    y = [s.label.return_bps for s in samples]
+
+    if any(v is None or isnan(v) for v in y):
+        return None
+
+    x_mean = sum(x) / len(x)
+    y_mean = sum(y) / len(y)
+
+    numerator = sum((a - x_mean) * (b - y_mean) for a, b in zip(x, y))
+    x_var = sum((a - x_mean) ** 2 for a in x)
+    y_var = sum((b - y_mean) ** 2 for b in y)
+
+    if x_var == 0 or y_var == 0:
+        return None
+
+    return numerator / (x_var * y_var) ** 0.5
+
+
+def non_overlapping_samples(
+    samples: Sequence[ValidationSample],
+) -> list[ValidationSample]:
+    """
+    Confirmatory sampling: one sample every horizon.
+
+    Samples are grouped by horizon and greedily retain the earliest sample
+    not overlapping the previously retained sample.
+    """
+    output: list[ValidationSample] = []
+
+    for horizon in sorted({s.horizon_ms for s in samples}):
+        group = sorted(
+            (s for s in samples if s.horizon_ms == horizon),
+            key=lambda s: s.anchor_ts_ms,
+        )
+        next_allowed: Optional[int] = None
+
+        for sample in group:
+            if next_allowed is None or sample.anchor_ts_ms >= next_allowed:
+                output.append(sample)
+                next_allowed = sample.anchor_ts_ms + horizon
+
+    return sorted(output, key=lambda s: (s.anchor_ts_ms, s.horizon_ms))
+
+
+def purge_until_ms(anchor_ts_ms: int, purge_ms: int = PURGE_MS) -> int:
+    if purge_ms < 0:
+        raise ValueError("purge_ms cannot be negative")
+    return anchor_ts_ms + purge_ms
+
+
+def embargo_until_ms(
+    anchor_ts_ms: int,
+    embargo_ms: int = 0,
+) -> int:
+    if embargo_ms < 0:
+        raise ValueError("embargo_ms cannot be negative")
+    return anchor_ts_ms + embargo_ms
+
+
+def history_sufficiency(
+    samples: Sequence[ValidationSample],
+    minimum_history_ms: int = DEFAULT_MIN_HISTORY_MS,
+) -> HistoryDecision:
+    if minimum_history_ms < 0:
+        raise ValueError("minimum_history_ms cannot be negative")
+
+    timestamps = sorted({s.anchor_ts_ms for s in samples})
+
+    if not timestamps:
+        return HistoryDecision(
+            status=ValidationStatus.INSUFFICIENT_HISTORY,
+            valid_observations=0,
+            first_ts_ms=None,
+            last_ts_ms=None,
+            span_ms=0,
+            required_span_ms=minimum_history_ms,
+            reason="NO_VALID_JOINED_OBSERVATIONS",
+        )
+
+    span = timestamps[-1] - timestamps[0]
+    status = (
+        ValidationStatus.READY
+        if span >= minimum_history_ms
+        else ValidationStatus.INSUFFICIENT_HISTORY
+    )
+
+    return HistoryDecision(
+        status=status,
+        valid_observations=len(samples),
+        first_ts_ms=timestamps[0],
+        last_ts_ms=timestamps[-1],
+        span_ms=span,
+        required_span_ms=minimum_history_ms,
+        reason="SUFFICIENT_SPAN" if status == ValidationStatus.READY
+        else "VALID_SPAN_BELOW_REQUIRED_MINIMUM",
+    )
+
+
+def signal_edge_curve(
+    samples: Sequence[ValidationSample],
+) -> list[CurvePoint]:
+    """
+    Diagnostic cumulative signed-signal x raw-return curve.
+
+    This is deliberately named signal_edge_curve. It is not P&L or equity.
+    """
+    ordered = sorted(samples, key=lambda s: (s.anchor_ts_ms, s.horizon_ms))
+    cumulative = 0.0
+    output: list[CurvePoint] = []
+
+    for sample in ordered:
+        assert sample.label.return_bps is not None
+        edge = sample.signal * sample.label.return_bps
+        cumulative += edge
+        output.append(
+            CurvePoint(
+                anchor_ts_ms=sample.anchor_ts_ms,
+                horizon_ms=sample.horizon_ms,
+                edge=edge,
+                cumulative_edge=cumulative,
+            )
+        )
+
+    return output
+eventrisk_replay.py
+python
+
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import replace
+from typing import Optional
+
+from .models import (
+    EventRiskResult,
+    EventRiskState,
+    FundingRecord,
+    FundingUnit,
+)
+
+
+class FundingNormalizer:
+    """
+    Explicit unit contract.
+
+    Unknown units fail closed. This adapter intentionally does not guess whether
+    next_funding is expressed in seconds or milliseconds.
+    """
+
+    def normalize_next_funding_ms(self, record: FundingRecord) -> Optional[int]:
+        if record.next_funding_raw is None:
+            return None
+
+        if record.next_funding_unit == FundingUnit.MILLISECONDS:
+            return int(record.next_funding_raw)
+
+        if record.next_funding_unit == FundingUnit.SECONDS:
+            return int(record.next_funding_raw * 1_000)
+
+        return None
+
+
+def funding_asof(
+    records: Iterable[FundingRecord],
+    now_ms: int,
+) -> Optional[FundingRecord]:
+    """Use only records with event_ts_ms <= now_ms."""
+    eligible = [r for r in records if r.event_ts_ms <= now_ms]
+    if not eligible:
+        return None
+    return max(eligible, key=lambda r: r.event_ts_ms)
+
+
+def replay_funding_event_risk(
+    *,
+    now_ms: int,
+    records: Iterable[FundingRecord],
+    funding_window_min_ms: int,
+    normalizer: FundingNormalizer,
+    high_rate_threshold: float = 0.001,
+) -> EventRiskResult:
+    """
+    Historical funding-only replay.
+
+    No datetime.now(), live adapter, wall clock, or current funding state is used.
+    """
+    if funding_window_min_ms < 0:
+        raise ValueError("funding_window_min_ms cannot be negative")
+
+    record = funding_asof(records, now_ms)
+
+    if record is None:
+        return EventRiskResult(
+            state=EventRiskState.UNKNOWN,
+            asof_ts_ms=now_ms,
+            funding=None,
+            reason="NO_FUNDING_RECORD_AS_OF_T",
+        )
+
+    next_funding_ms = normalizer.normalize_next_funding_ms(record)
+
+    if next_funding_ms is None:
+        return EventRiskResult(
+            state=EventRiskState.BLOCKED,
+            asof_ts_ms=now_ms,
+            funding=record,
+            reason="NEXT_FUNDING_UNIT_UNRESOLVED",
+        )
+
+    if next_funding_ms < now_ms:
+        return EventRiskResult(
+            state=EventRiskState.UNKNOWN,
+            asof_ts_ms=now_ms,
+            funding=record,
+            reason="STALE_OR_PAST_NEXT_FUNDING",
+        )
+
+    in_window = next_funding_ms - now_ms <= funding_window_min_ms
+    high_rate = abs(record.rate) >= high_rate_threshold
+
+    return EventRiskResult(
+        state=EventRiskState.HIGH if in_window or high_rate
+        else EventRiskState.LOW,
+        asof_ts_ms=now_ms,
+        funding=record,
+        reason="FUNDING_WINDOW_OR_RATE_THRESHOLD"
+        if in_window or high_rate
+        else "NO_FUNDING_RISK_TRIGGER",
+    )
+C. Complete tests
+test_validation_core.py
+python
+
+
+from __future__ import annotations
+
+import pytest
+
+from .models import FeatureSnapshot, LabelRow, JoinStatus, ValidationSample
+from .validation_core import (
+    DEFAULT_MIN_HISTORY_MS,
+    all_horizons_persist_ready_at,
+    embargo_until_ms,
+    history_sufficiency,
+    join_one_second_feature,
+    make_sample,
+    non_overlapping_samples,
+    path_complete_at,
+    pearson_ic,
+    purge_until_ms,
+    select_closed_bucket,
+    signal_edge_curve,
+)
+
+
+def feature(bucket: int, grid: int = 1_000) -> FeatureSnapshot:
+    return FeatureSnapshot(
+        bucket_ts_ms=bucket,
+        grid_ms=grid,
+        values={"x": 1.0},
+    )
+
+
+def label(t: int, h: int, ret: float) -> LabelRow:
+    return LabelRow(label_ts_ms=t, horizon_ms=h, return_bps=ret)
+
+
+def sample(t: int, h: int, signal: float = 1.0) -> ValidationSample:
+    result = make_sample(t, h, feature(t - 1_000), label(t, h, signal), signal)
+    assert result is not None
+    return result
+
+
+def test_one_second_left_edge_join():
+    result = join_one_second_feature(10_000, feature(9_000))
+    assert result.status == JoinStatus.JOINED
+
+
+def test_bucket_equal_to_t_is_rejected():
+    result = join_one_second_feature(10_000, feature(10_000))
+    assert result.status == JoinStatus.INVALID
+    assert result.reason == "REJECTED_FUTURE_BUCKET"
+
+
+def test_missing_bucket_is_not_filled():
+    result = join_one_second_feature(10_000, None)
+    assert result.status == JoinStatus.MISSING
+
+
+def test_other_grid_selects_closed_bucket_only():
+    rows = [
+        feature(0, 5_000),       # ends at 5000
+        feature(5_000, 5_000),   # ends at 10000
+        feature(10_000, 5_000),  # future interval
+    ]
+    result = select_closed_bucket(10_000, rows)
+    assert result.status == JoinStatus.JOINED
+    assert result.feature is not None
+    assert result.feature.bucket_ts_ms == 5_000
+
+
+def test_path_completion():
+    assert path_complete_at(100_000, 5_000, 2_000) == 107_000
+
+
+def test_all_horizon_persistence_is_62_seconds():
+    assert all_horizons_persist_ready_at(1_000_000) == 1_062_000
+
+
+def test_overlapping_samples_are_reduced_by_horizon_stride():
+    rows = [
+        sample(0, 5_000),
+        sample(1_000, 5_000),
+        sample(5_000, 5_000),
+        sample(10_000, 5_000),
+    ]
+    reduced = non_overlapping_samples(rows)
+    assert [x.anchor_ts_ms for x in reduced] == [0, 5_000, 10_000]
+
+
+def test_different_horizons_are_sampled_independently():
+    rows = [sample(0, 5_000), sample(0, 15_000)]
+    reduced = non_overlapping_samples(rows)
+    assert len(reduced) == 2
+
+
+def test_purge_is_separate_from_embargo():
+    assert purge_until_ms(1_000_000) == 1_062_000
+    assert embargo_until_ms(1_000_000, 0) == 1_000_000
+    assert embargo_until_ms(1_000_000, 300_000) == 1_300_000
+
+
+def test_insufficient_history():
+    rows = [sample(0, 5_000), sample(1_000, 5_000)]
+    result = history_sufficiency(rows)
+    assert result.status.value == "INSUFFICIENT_HISTORY"
+
+
+def test_sufficient_history():
+    rows = [
+        sample(0, 5_000),
+        sample(DEFAULT_MIN_HISTORY_MS, 5_000),
+    ]
+    result = history_sufficiency(rows)
+    assert result.status.value == "READY"
+
+
+def test_no_neutral_fill_for_missing_label():
+    result = make_sample(
+        10_000,
+        5_000,
+        feature(9_000),
+        LabelRow(10_000, 5_000, None),
+        signal=1.0,
+    )
+    assert result is None
+
+
+def test_pearson_ic_uses_raw_return():
+    rows = [sample(0, 5_000, 1.0), sample(1_000, 5_000, 2.0)]
+    assert pearson_ic(rows) == pytest.approx(1.0)
+
+
+def test_signal_edge_curve_is_not_named_pnl():
+    rows = [sample(0, 5_000, 2.0), sample(1_000, 5_000, -1.0)]
+    curve = signal_edge_curve(rows)
+    assert curve[0].edge == 2.0
+    assert curve[1].edge == 3.0
+    assert hasattr(curve[0], "cumulative_edge")
+test_eventrisk_replay.py
+python
+
+
+from __future__ import annotations
+
+from .eventrisk_replay import FundingNormalizer, replay_funding_event_risk
+from .models import (
+    EventRiskState,
+    FundingRecord,
+    FundingUnit,
+)
+
+
+def record(
+    event_ts: int,
+    next_funding: int | float | None,
+    unit: FundingUnit,
+    rate: float = 0.0,
+) -> FundingRecord:
+    return FundingRecord(
+        event_ts_ms=event_ts,
+        rate=rate,
+        next_funding_raw=next_funding,
+        next_funding_unit=unit,
+    )
+
+
+def test_replay_clock_is_t():
+    result = replay_funding_event_risk(
+        now_ms=10_000,
+        records=[
+            record(9_000, 20_000, FundingUnit.MILLISECONDS),
+            record(11_000, 12_000, FundingUnit.MILLISECONDS),
+        ],
+        funding_window_min_ms=5_000,
+        normalizer=FundingNormalizer(),
+    )
+    assert result.asof_ts_ms == 10_000
+    assert result.funding is not None
+    assert result.funding.event_ts_ms == 9_000
+
+
+def test_future_funding_record_is_not_used():
+    result = replay_funding_event_risk(
+        now_ms=10_000,
+        records=[record(11_000, 12_000, FundingUnit.MILLISECONDS)],
+        funding_window_min_ms=5_000,
+        normalizer=FundingNormalizer(),
+    )
+    assert result.state == EventRiskState.UNKNOWN
+
+
+def test_unknown_next_funding_units_fail_closed():
+    result = replay_funding_event_risk(
+        now_ms=10_000,
+        records=[record(9_000, 12_000, FundingUnit.UNKNOWN)],
+        funding_window_min_ms=5_000,
+        normalizer=FundingNormalizer(),
+    )
+    assert result.state == EventRiskState.BLOCKED
+    assert result.reason == "NEXT_FUNDING_UNIT_UNRESOLVED"
+
+
+def test_funding_window():
+    result = replay_funding_event_risk(
+        now_ms=10_000,
+        records=[record(9_000, 12_000, FundingUnit.MILLISECONDS)],
+        funding_window_min_ms=5_000,
+        normalizer=FundingNormalizer(),
+    )
+    assert result.state == EventRiskState.HIGH
+
+
+def test_stale_next_funding_is_unknown():
+    result = replay_funding_event_risk(
+        now_ms=20_000,
+        records=[record(19_000, 12_000, FundingUnit.MILLISECONDS)],
+        funding_window_min_ms=5_000,
+        normalizer=FundingNormalizer(),
+    )
+    assert result.state == EventRiskState.UNKNOWN
+D. INTEGRATION_NOTES.md
+markdown
+
+
+# Phase 11 V3.2 Integration Notes
+
+This package is an adapter-neutral reference implementation. It does not know
+the real repository's database, ORM, event bus, Phase 5 payload type, Phase 6
+snapshot type, or Phase 7 label type.
+
+## Required adapters
+
+The Cursor integration agent should implement these repository-specific adapters:
+
+```python
+from typing import Iterable, Protocol
+
+class Phase5FundingReader(Protocol):
+    def funding\_records\_up\_to(self, anchor\_ts\_ms: int) -> Iterable[FundingRecord]:
+        ...
+
+class Phase6FeatureReader(Protocol):
+    def one\_second\_feature\_at(self, bucket\_ts\_ms: int) -> FeatureSnapshot | None:
+        ...
+
+    def closed\_features(self, anchor\_ts\_ms: int) -> Iterable[FeatureSnapshot]:
+        ...
+
+class Phase7LabelReader(Protocol):
+    def label\_at(self, anchor\_ts\_ms: int, horizon\_ms: int) -> LabelRow | None:
+        ...
+1-second join
+For Phase 7 anchor T:
+
+python
+
+
+bucket\_ts\_ms = T - 1000
+feature = phase6.one\_second\_feature\_at(bucket\_ts\_ms)
+result = join\_one\_second\_feature(T, feature)
+Do not query bucket_ts_ms = T.
+
+Other grids
+Use only rows where:
+
+python
+
+
+bucket\_ts\_ms + grid\_ms <= T
+Then select the latest deterministic closed bucket using
+select_closed_bucket.
+
+Do not use nearest-neighbor or forward-fill behavior.
+
+Label timing
+For horizon H:
+
+python
+
+
+path\_ready\_ms = path\_complete\_at(T, H, settle\_ms=2000)
+Current all-horizon persistence behavior:
+
+python
+
+
+persist\_ready\_ms = all\_horizons\_persist\_ready\_at(T)
+# T + 62\_000 ms
+Neither value should be persisted as a fabricated availability_ts_ms unless
+the real V3.2 system provides such a timestamp.
+
+IC
+The narrow validation signal must be a signed feature:
+
+python
+
+
+corr(signed\_feature, raw\_return\_bps)
+Do not pass final_score or an unsigned score unless the integration layer has
+a verified directional interpretation.
+
+Status handling
+A missing feature or label must cause sample exclusion with an explicit reason.
+Do not use 0, 50, median, neutral, or any other fill value.
+
+EventRisk
+The replay function must receive historical records from Phase 5 only:
+
+python
+
+
+records = funding\_reader.funding\_records\_up\_to(T)
+risk = replay\_funding\_event\_risk(
+    now\_ms=T,
+    records=records,
+    funding\_window\_min\_ms=...,
+    normalizer=...
+)
+Do not call a live adapter. Do not use datetime.now().
+
+The integration must resolve whether next_funding is in seconds or
+milliseconds. Until then, use FundingUnit.UNKNOWN; the result must remain
+BLOCKED.
+
+Purge and embargo
+Primary purge:
+
+python
+
+
+purge\_until\_ms(T, purge\_ms=62\_000)
+Embargo is independent:
+
+python
+
+
+embargo\_until\_ms(T, embargo\_ms=0)
+A 300-second embargo may be used only as a sensitivity configuration. It is not
+an empirical result.
+
+History
+The 14-day requirement applies only to confirmatory validation. It must not
+prevent:
+
+unit tests
+short fixtures
+framework execution
+join testing
+label timing testing
+Out of scope
+This package does not implement:
+
+full Batch-1 score reconstruction
+DealerGEXEngine
+CVDEngine
+DeltaVsDeribitEngine
+LiquiditySnapshot reconstruction
+execution simulation
+fees, fills, spread, slippage, sizing
+HAC/Newey-West
+block bootstrap
+economic calendar replay
+live trading
+
+
+
+---
+
+## E. Assumptions/placeholders to map
+
+Real V3.2 repo mein Cursor agent ko ye mappings explicitly verify karni hongi:
+
+1. **Timestamp convention**
+   - All timestamps must be integer milliseconds.
+   - If any source uses seconds, normalize at the adapter boundary.
+
+2. **Phase 6 feature status**
+   - Map actual snapshot status into `FeatureSnapshot.status`.
+   - Stale, invalid, or unavailable snapshots must not become valid features.
+
+3. **Phase 7 labels**
+   - Confirm `label_ts_ms == T`.
+   - Confirm `return_bps` is raw forward return.
+   - Confirm missing labels are represented as missing rather than zero.
+
+4. **Options grid**
+   - Map the real grid size.
+   - Verify its bucket interval is `[bucket_ts_ms, bucket_ts_ms + grid_ms)`.
+
+5. **Signal input**
+   - The reference package accepts a signed feature value.
+   - It intentionally does not produce `directional_net` or `final_score`.
+
+6. **Funding**
+   - Resolve `next_funding` units before enabling EventRisk replay.
+   - Unknown units must remain `BLOCKED`.
+
+7. **Persistence semantics**
+   - The package does not infer feature emit time.
+   - If the real repository later persists `emit_ts_ms`, add it as a separate adapter field.
+
+8. **Horizon set**
+
+```python
+HORIZONS_MS = (5_000, 15_000, 30_000, 60_000)
+This should be configured by the integration layer rather than duplicated across modules.
+
+No generated database schema
+The reference package deliberately does not invent table names, columns, migrations, or ORM models.
+F. Final checklist
+Causal correctness
+ 1s join uses B = T - 1000
+ bucket_ts_ms == T is rejected
+ No nearest-neighbor join
+ No forward-fill
+ No neutral-fill
+ Other grids end at or before T
+ Future rows are never selected
+Label correctness
+ Horizons are 5s, 15s, 30s, 60s
+ Path completion uses T + H + 2000
+ All-horizon persistence uses T + 62000
+ No fabricated availability timestamp
+ Raw return_bps is used
+Statistical correctness
+ Narrow feature-level IC is clearly named
+ No double-signing
+ No MFE as IC target
+ Confirmatory stride equals horizon
+ Overlapping and non-overlapping results are separately labeled
+ HAC/Newey–West remains deferred
+ Block bootstrap remains deferred
+Purge and history
+ Primary purge is 62 seconds
+ Embargo is independent
+ 300 seconds is only sensitivity configuration
+ 14-day history gates confirmatory statistics only
+ Short fixtures still execute
+EventRisk
+ Replay clock is exactly T
+ Only event_ts_ms <= T records are eligible
+ No live adapter access
+ No wall clock
+ Missing/stale funding becomes UNKNOWN
+ Unknown next_funding unit becomes `BLOCKED
+ No calendar events are fabricated
+Scope control
+ Full Batch-1 scorer is not reconstructed
+ PROXY values are not labeled EXACT
+ signal_edge_curve is not called P&L
+ LIVE mode is not enabled
+ No repo modification is claimed
+ Repository-specific mappings are isolated in adapters
+Final implementation status after adding this package should remain:
+
+text
+
+
+NARROW_PHASE11_FRAMEWORK_READY

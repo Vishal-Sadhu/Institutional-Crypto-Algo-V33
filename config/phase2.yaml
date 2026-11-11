@@ -1,0 +1,51 @@
+# Phase 2 data lake configuration.
+# Bulk datasets live outside the project checkout; manifests stay in the repo.
+schema_version: "2.0.0"
+data_lake_root: "D:/Crypto_Algo_Resources/data/phase2"
+project_manifest_dir: "data/manifests"
+project_report_dir: "data/reports"
+
+coverage:
+  history_days: 14
+  live_capture_seconds: 900
+  ticker_interval_s: 1.0
+  chain_interval_s: 60.0
+  flush_interval_s: 30.0
+
+http:
+  timeout_s: 25
+  retries: 3
+  backoff_s: 1.5
+  min_interval_s: 0.12
+
+assets:
+  BTC:
+    delta_symbol: BTCUSD
+    deribit_perp: BTC-PERPETUAL
+    deribit_currency: BTC
+    bybit_symbol: BTCUSDT
+    binance_symbol: BTCUSDT
+    okx_inst: BTC-USDT-SWAP
+  ETH:
+    delta_symbol: ETHUSD
+    deribit_perp: ETH-PERPETUAL
+    deribit_currency: ETH
+    bybit_symbol: ETHUSDT
+    binance_symbol: ETHUSDT
+    okx_inst: ETH-USDT-SWAP
+
+join_tolerances_ms:
+  delta_ticker: 1500
+  deribit_ticker: 1500
+  delta_option_quote: 65000
+  deribit_option_quote: 65000
+  funding: 65000
+  open_interest: 65000
+  trade: 0
+
+proxy:
+  venues: [binance, okx, bybit]
+  target_venue: delta
+  mapping_quality: LOW
+  time_alignment_method: "UTC event timestamp aligned to target venue by nearest <= decision time; no interpolation"
+  unit_conversion_method: "contracts converted with source contract specification; not a Delta contract multiplier"

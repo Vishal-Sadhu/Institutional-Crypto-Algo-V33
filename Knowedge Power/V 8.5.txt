@@ -1,0 +1,2557 @@
+# ============================================================
+
+# MASTER ALGO V8.5 — MULTI-ASSET INSTITUTIONAL PAPER EDITION
+
+# Delta Exchange India + Deribit (BTC + ETH, Futures & Options)
+
+# PAPER-ONLY / LIVE HARD BLOCKED
+
+# ============================================================
+
+
+
+import os
+
+import time
+
+import math
+
+import json
+
+import logging
+
+from enum import Enum
+
+from dataclasses import dataclass, field
+
+from datetime import datetime, timezone
+
+from typing import Optional, List, Dict, Any, Tuple
+
+
+
+import requests
+
+import numpy as np
+
+from dotenv import load_dotenv
+
+from scipy.stats import norm
+
+
+
+load_dotenv()
+
+
+
+# ============================================================
+
+# SECTION 1: CONFIGURATION
+
+# ============================================================
+
+
+
+ALGO_VERSION = "V8.5_MULTI_ASSET_PAPER"
+
+MODE = "PAPER"
+
+
+
+DELTA_BASE_URL = os.getenv("DELTA_BASE_URL", "https://api.india.delta.exchange").rstrip("/")
+
+DERIBIT_BASE_URL = os.getenv("DERIBIT_BASE_URL", "https://www.deribit.com/api/v2").rstrip("/") 
+
+ 
+
+# Multi-Asset Configuration (BTC + ETH) 
+
+ASSET_CONFIGS: Dict[str, Dict[str, str]] = { 
+
+    "BTC": {"delta_symbol": "BTCUSD", "deribit_currency": "BTC"}, 
+
+    "ETH": {"delta_symbol": "ETHUSD", "deribit_currency": "ETH"}, 
+
+} 
+
+TRADED_ASSETS = [ 
+
+    a.strip().upper() 
+
+    for a in os.getenv("TRADED_ASSETS", "BTC,ETH").split(",") 
+
+    if a.strip() in ASSET_CONFIGS 
+
+] 
+
+ 
+
+ACCOUNT_EQUITY = float(os.getenv("ACCOUNT_EQUITY", "100000")) 
+
+RISK_PER_TRADE = min(float(os.getenv("RISK_PER_TRADE", "0.005")), 0.01) 
+
+MAX_DAILY_LOSS = float(os.getenv("MAX_DAILY_LOSS", "0.02")) 
+
+MAX_OPEN_POSITIONS = int(os.getenv("MAX_OPEN_POSITIONS", "1")) 
+
+ 
+
+MIN_CONFIDENCE = float(os.getenv("MIN_CONFIDENCE", "78")) 
+
+SCORE_GAP_MIN = float(os.getenv("SCORE_GAP_MIN", "8")) 
+
+MIN_CONFIRMATIONS = int(os.getenv("MIN_CONFIRMATIONS", "3")) 
+
+ 
+
+# Options Configuration 
+
+OPTION_MAX_DISTANCE_PCT = float(os.getenv("OPTION_MAX_DISTANCE_PCT", "7")) 
+
+MAX_OPTION_DTE = float(os.getenv("MAX_OPTION_DTE", "45")) 
+
+OPTION_SL_PREMIUM_PCT = float(os.getenv("OPTION_SL_PREMIUM_PCT", "0.20")) 
+
+TARGET_RR = float(os.getenv("TARGET_RR", "2.0")) 
+
+ 
+
+SL_TYPE = os.getenv("SL_TYPE", "PRICE_ACTION").upper() 
+
+SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.5")) 
+
+TRAIL_ATR_MULT = float(os.getenv("TRAIL_ATR_MULT", "1.0")) 
+
+TRAIL_START_R = float(os.getenv("TRAIL_START_R", "1.0")) 
+
+ 
+
+MAX_ALLOWED_SPREAD_PCT = float(os.getenv("MAX_ALLOWED_SPREAD_PCT", "0.002")) 
+
+MAX_OPTION_SPREAD_PCT = float(os.getenv("MAX_OPTION_SPREAD_PCT", "0.15")) 
+
+COOLDOWN_SECONDS = int(os.getenv("COOLDOWN_SECONDS", "60")) 
+
+POLL_SECONDS = int(os.getenv("POLL_SECONDS", "10")) 
+
+REQUEST_TIMEOUT = int(os.getenv("REQUEST_TIMEOUT", "8")) 
+
+MIN_HISTORY = int(os.getenv("MIN_HISTORY", "12")) 
+
+ 
+
+# Trade instrument mode: AUTO (switches off net vex), OPTION_ONLY, or FUTURE_ONLY 
+
+TRADE_INSTRUMENT_MODE = os.getenv("TRADE_INSTRUMENT_MODE", "AUTO").upper() 
+
+VEX_FUTURE_THRESHOLD = float(os.getenv("VEX_FUTURE_THRESHOLD", "1000000")) 
+
+ 
+
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper() 
+
+ 
+
+# ============================================================ 
+
+# LOGGING 
+
+# ============================================================ 
+
+ 
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__)) 
+
+LOG_DIR = os.path.join(BASE_DIR, "logs") 
+
+os.makedirs(LOG_DIR, exist_ok=True) 
+
+ 
+
+LOG_FILE = os.path.join(LOG_DIR, "v8_5_multi_activity.log") 
+
+TRADE_FILE = os.path.join(LOG_DIR, "v8_5_multi_trades.jsonl") 
+
+ 
+
+logging.basicConfig( 
+
+    level=getattr(logging, LOG_LEVEL, logging.INFO), 
+
+    format="%(asctime)s | %(levelname)s | %(message)s", 
+
+    handlers=[ 
+
+        logging.FileHandler(LOG_FILE, encoding="utf-8"), 
+
+        logging.StreamHandler(), 
+
+    ], 
+
+) 
+
+log = logging.getLogger("V8.5_MULTI") 
+
+ 
+
+# ============================================================ 
+
+# SECTION 2: ENUMS / DATA CLASSES 
+
+# ============================================================ 
+
+ 
+
+class MarketRegime(Enum): 
+
+    TRENDING_BULL = "TRENDING_BULLISH" 
+
+    TRENDING_BEAR = "TRENDING_BEARISH" 
+
+    RANGING = "RANGING_CHOP" 
+
+    BREAKOUT = "BREAKOUT" 
+
+    HIGH_VOLATILITY = "HIGH_VOLATILITY" 
+
+    LOW_VOLATILITY = "LOW_VOLATILITY" 
+
+    TRANSITION = "TRANSITION_UNCERTAIN" 
+
+ 
+
+ 
+
+@dataclass 
+
+class OptionRow: 
+
+    symbol: str 
+
+    strike: float 
+
+    option_type: str 
+
+    spot: float 
+
+    iv: float 
+
+    t_years: float 
+
+    oi: float 
+
+    volume: float = 0.0 
+
+    multiplier: float = 1.0 
+
+    mark_price: float = 0.0 
+
+    bid: float = 0.0 
+
+    ask: float = 0.0 
+
+    oi_change: float = 0.0 
+
+    underlying: str = "" 
+
+    source: str = "" 
+
+ 
+
+ 
+
+@dataclass 
+
+class TradePrint: 
+
+    price: float 
+
+    size: float 
+
+    side: str 
+
+    timestamp: float 
+
+ 
+
+ 
+
+@dataclass 
+
+class MarketSnapshot: 
+
+    timestamp: str 
+
+    symbol: str 
+
+    underlying: str = "" 
+
+    spot: float = 0.0 
+
+    mark: float = 0.0 
+
+    bid: float = 0.0 
+
+    ask: float = 0.0 
+
+    volume: float = 0.0 
+
+    open_interest: float = 0.0 
+
+    change_24h: float = 0.0 
+
+    orderflow: float = 0.0 
+
+    cvd: float = 0.0 
+
+    atr: float = 0.0 
+
+    option_rows: List[OptionRow] = field(default_factory=list) 
+
+    trades: List[TradePrint] = field(default_factory=list) 
+
+ 
+
+ 
+
+@dataclass 
+
+class ExposureReport: 
+
+    net_gex: float = 0.0 
+
+    net_dex: float = 0.0 
+
+    net_vex: float = 0.0 
+
+    net_vanna: float = 0.0 
+
+    gamma_flip: Optional[float] = None 
+
+    gamma_density: float = 0.0 
+
+    gamma_convexity: float = 0.0 
+
+    max_pain: Optional[float] = None 
+
+    call_oi: float = 0.0 
+
+    put_oi: float = 0.0 
+
+    call_volume: float = 0.0 
+
+    put_volume: float = 0.0 
+
+    strike_gex: Dict[float, float] = field(default_factory=dict) 
+
+    strike_dex: Dict[float, float] = field(default_factory=dict) 
+
+ 
+
+ 
+
+@dataclass 
+
+class Signal: 
+
+    action: str 
+
+    instrument: str 
+
+    score: float 
+
+    entry: float 
+
+    stop: float 
+
+    target: float 
+
+    quantity: int 
+
+    symbol: str 
+
+    underlying: str = "" 
+
+    option_symbol: str = "" 
+
+    strike: Optional[float] = None 
+
+    option_type: str = "" 
+
+    reason: str = "" 
+
+    trailing_distance: float = 0.0 
+
+    multiplier: float = 1.0 
+
+ 
+
+# ============================================================ 
+
+# SECTION 3: HTTP CLIENT 
+
+# ============================================================ 
+
+ 
+
+class HTTPClient: 
+
+    def __init__(self): 
+
+        self.session = requests.Session() 
+
+        self.session.headers.update({"Accept": "application/json", "User-Agent": "V8.5-Multi-Asset/1.0"}) 
+
+ 
+
+    def get(self, url: str, params: Optional[dict] = None): 
+
+        try: 
+
+            response = self.session.get(url, params=params, timeout=REQUEST_TIMEOUT) 
+
+            response.raise_for_status() 
+
+            return response.json() 
+
+        except Exception as exc: 
+
+            log.warning("GET ERROR %s params=%s : %s", url, params, exc) 
+
+            return None 
+
+ 
+
+# ============================================================ 
+
+# SECTION 4: DELTA DATA ENGINE (PER-ASSET) 
+
+# ============================================================ 
+
+ 
+
+class DeltaDataEngine: 
+
+    def __init__(self, http: HTTPClient, symbol: str, underlying: str): 
+
+        self.http = http 
+
+        self.symbol = symbol 
+
+        self.underlying = underlying 
+
+        self.product_cache: Dict[str, Dict[str, Any]] = {} 
+
+        self.last_trade_fetch_ok = False 
+
+ 
+
+    @staticmethod 
+
+    def _f(value, default=0.0): 
+
+        try: 
+
+            if value is None or value == "": 
+
+                return float(default) 
+
+            return float(value) 
+
+        except (TypeError, ValueError): 
+
+            return float(default) 
+
+ 
+
+    def fetch_snapshot(self) -> MarketSnapshot: 
+
+        snapshot = MarketSnapshot( 
+
+            timestamp=datetime.now(timezone.utc).isoformat(), 
+
+            symbol=self.symbol, 
+
+            underlying=self.underlying, 
+
+        ) 
+
+        data = self.http.get(f"{DELTA_BASE_URL}/v2/tickers/{self.symbol}") 
+
+        if not data or not data.get("success"): 
+
+            return snapshot 
+
+ 
+
+        ticker = data.get("result") or {} 
+
+        quotes = ticker.get("quotes") or {} 
+
+        snapshot.spot = self._f(ticker.get("close") or ticker.get("mark_price") or ticker.get("spot_price")) 
+
+        snapshot.mark = self._f(ticker.get("mark_price") or snapshot.spot) 
+
+        snapshot.bid = self._f(quotes.get("best_bid") or ticker.get("best_bid") or ticker.get("bid")) 
+
+        snapshot.ask = self._f(quotes.get("best_ask") or ticker.get("best_ask") or ticker.get("ask")) 
+
+        snapshot.volume = self._f(ticker.get("volume")) 
+
+        snapshot.open_interest = self._f(ticker.get("open_interest") or ticker.get("oi")) 
+
+        snapshot.change_24h = self._f(ticker.get("change_24h") or ticker.get("price_change_percent")) 
+
+        return snapshot 
+
+ 
+
+    def fetch_recent_trades(self, limit: int = 100) -> List[TradePrint]: 
+
+        data = self.http.get(f"{DELTA_BASE_URL}/v2/trades/{self.symbol}") 
+
+        self.last_trade_fetch_ok = False 
+
+        if not data or not data.get("success"): 
+
+            return [] 
+
+ 
+
+        result = data.get("result") or {} 
+
+        raw_trades = result.get("trades", []) if isinstance(result, dict) else result 
+
+        if not isinstance(raw_trades, list): 
+
+            return [] 
+
+ 
+
+        trades: List[TradePrint] = [] 
+
+        for item in raw_trades[-limit:]: 
+
+            try: 
+
+                side = str(item.get("side", "")).lower() 
+
+                size = self._f(item.get("size")) 
+
+                price = self._f(item.get("price")) 
+
+                ts = self._f(item.get("timestamp"), time.time()) 
+
+                if side not in ("buy", "sell") or size <= 0 or price <= 0: 
+
+                    continue 
+
+                trades.append(TradePrint(price=price, size=size, side=side, timestamp=ts)) 
+
+            except Exception: 
+
+                continue 
+
+ 
+
+        self.last_trade_fetch_ok = len(trades) > 0 
+
+        return trades 
+
+ 
+
+    def fetch_products(self) -> List[Dict[str, Any]]: 
+
+        data = self.http.get(f"{DELTA_BASE_URL}/v2/products", {"page_size": 200}) 
+
+        if not data or not data.get("success"): 
+
+            return [] 
+
+        result = data.get("result") or [] 
+
+        return result if isinstance(result, list) else [] 
+
+ 
+
+    def fetch_option_chain(self) -> List[Dict[str, Any]]: 
+
+        data = self.http.get( 
+
+            f"{DELTA_BASE_URL}/v2/tickers", 
+
+            { 
+
+                "contract_types": "call_options,put_options", 
+
+                "underlying_asset_symbols": self.underlying, 
+
+            }, 
+
+        ) 
+
+        if not data or not data.get("success"): 
+
+            return [] 
+
+        result = data.get("result") or [] 
+
+        return result if isinstance(result, list) else [] 
+
+ 
+
+    def _refresh_product_cache(self): 
+
+        products = self.fetch_products() 
+
+        for p in products: 
+
+            symbol = p.get("symbol") or p.get("product_symbol") 
+
+            if symbol: 
+
+                self.product_cache[str(symbol)] = p 
+
+ 
+
+    def build_option_rows(self, spot: float) -> List[OptionRow]: 
+
+        if spot <= 0: 
+
+            return [] 
+
+        contracts = self.fetch_option_chain() 
+
+        if not contracts: 
+
+            return [] 
+
+        self._refresh_product_cache() 
+
+        rows: List[OptionRow] = [] 
+
+        now = datetime.now(timezone.utc) 
+
+ 
+
+        for item in contracts: 
+
+            try: 
+
+                symbol = str(item.get("symbol") or "") 
+
+                if not symbol: 
+
+                    continue 
+
+                strike = self._f(item.get("strike_price") or item.get("strike")) 
+
+                raw_type = str(item.get("option_type") or item.get("contract_type") or "").upper() 
+
+                option_type = "C" if ("CALL" in raw_type or raw_type == "C") else "P" if ("PUT" in raw_type or raw_type == "P") else "" 
+
+                if not option_type or strike <= 0: 
+
+                    continue 
+
+ 
+
+                quotes = item.get("quotes") or {} 
+
+                oi = self._f(item.get("oi") or item.get("open_interest")) 
+
+                volume = self._f(item.get("volume")) 
+
+                mark = self._f(item.get("mark_price") or item.get("close") or item.get("last_traded_price")) 
+
+                bid = self._f(quotes.get("best_bid") or item.get("best_bid")) 
+
+                ask = self._f(quotes.get("best_ask") or item.get("best_ask")) 
+
+                iv = self._f(item.get("mark_iv") or item.get("iv")) 
+
+                if iv > 3: 
+
+                    iv /= 100.0 
+
+                if iv <= 0: 
+
+                    iv = 0.50 
+
+ 
+
+                product = self.product_cache.get(symbol, {}) 
+
+                expiry_raw = ( 
+
+                    item.get("expiry") or item.get("expiration_timestamp") or 
+
+                    product.get("expiry") or product.get("expiry_timestamp") or 
+
+                    product.get("settlement_time") 
+
+                ) 
+
+                t_years = 30.0 / 365.0 
+
+                if expiry_raw: 
+
+                    try: 
+
+                        if isinstance(expiry_raw, (int, float)): 
+
+                            ts = float(expiry_raw) 
+
+                            if ts > 1e12: 
+
+                                ts /= 1000.0 
+
+                            expiry = datetime.fromtimestamp(ts, tz=timezone.utc) 
+
+                        else: 
+
+                            expiry_text = str(expiry_raw).replace("Z", "+00:00") 
+
+                            expiry = datetime.fromisoformat(expiry_text) 
+
+                            if expiry.tzinfo is None: 
+
+                                expiry = expiry.replace(tzinfo=timezone.utc) 
+
+                        t_years = max((expiry - now).total_seconds() / (365.0 * 24 * 3600), 1e-6) 
+
+                    except Exception: 
+
+                        pass 
+
+ 
+
+                dte = t_years * 365.0 
+
+                if dte > MAX_OPTION_DTE: 
+
+                    continue 
+
+                if oi <= 0 or mark <= 0: 
+
+                    continue 
+
+ 
+
+                multiplier = self._f(item.get("contract_value") or item.get("multiplier") or product.get("contract_value") or product.get("multiplier"), 1.0) 
+
+                if multiplier <= 0: 
+
+                    multiplier = 1.0 
+
+ 
+
+                rows.append(OptionRow( 
+
+                    symbol=symbol, strike=strike, option_type=option_type, 
+
+                    spot=spot, iv=iv, t_years=t_years, oi=oi, volume=volume, 
+
+                    multiplier=multiplier, mark_price=mark, bid=bid, ask=ask, 
+
+                    oi_change=self._f(item.get("oi_change")), underlying=self.underlying, source="DELTA", 
+
+                )) 
+
+            except Exception as exc: 
+
+                log.debug("[%s] Delta option parse skipped: %s", self.underlying, exc) 
+
+ 
+
+        log.info("[%s] Delta Option Rows Loaded: %d", self.underlying, len(rows)) 
+
+        return rows 
+
+ 
+
+    def compute_bias(self, rows: List[OptionRow]) -> Dict[str, Any]: 
+
+        call = sum(r.oi * max(r.mark_price, 0) for r in rows if r.option_type == "C") 
+
+        put = sum(r.oi * max(r.mark_price, 0) for r in rows if r.option_type == "P") 
+
+        total = call + put 
+
+        if total <= 0: 
+
+            return {"bias": "NO_DATA", "call_value": 0.0, "put_value": 0.0, "net_value": 0.0} 
+
+        ratio = (call - put) / total 
+
+        if ratio > 0.08: 
+
+            bias = "BULLISH" 
+
+        elif ratio < -0.08: 
+
+            bias = "BEARISH" 
+
+        else: 
+
+            bias = "NEUTRAL" 
+
+        return {"bias": bias, "call_value": call, "put_value": put, "net_value": call - put} 
+
+ 
+
+    def compute_atr(self, period: int = 14, fallback_spot: float = 0.0) -> float: 
+
+        return max(fallback_spot * 0.005, 0.0) 
+
+ 
+
+# ============================================================ 
+
+# SECTION 5: DERIBIT DATA ENGINE (PER-CURRENCY) 
+
+# ============================================================ 
+
+ 
+
+class DeribitDataEngine: 
+
+    def __init__(self, http: HTTPClient, currency: str): 
+
+        self.http = http 
+
+        self.currency = currency 
+
+ 
+
+    @staticmethod 
+
+    def _f(v, d=0.0): 
+
+        try: 
+
+            return float(v if v is not None else d) 
+
+        except (TypeError, ValueError): 
+
+            return float(d) 
+
+ 
+
+    def fetch_option_instruments(self): 
+
+        data = self.http.get(f"{DERIBIT_BASE_URL}/public/get_instruments", { 
+
+            "currency": self.currency, "kind": "option", "expired": "false" 
+
+        }) 
+
+        return (data or {}).get("result", []) if data else [] 
+
+ 
+
+    def fetch_option_summary(self): 
+
+        return self.http.get(f"{DERIBIT_BASE_URL}/public/get_book_summary_by_currency", { 
+
+            "currency": self.currency, "kind": "option" 
+
+        }) 
+
+ 
+
+    def build_option_rows(self, spot: float) -> List[OptionRow]: 
+
+        if spot <= 0: 
+
+            return [] 
+
+        instruments = self.fetch_option_instruments() 
+
+        summary_data = self.fetch_option_summary() 
+
+        if not instruments or not summary_data: 
+
+            return [] 
+
+        summary_map = {x.get("instrument_name"): x for x in (summary_data.get("result") or [])} 
+
+        rows = [] 
+
+        now = datetime.now(timezone.utc) 
+
+ 
+
+        for inst in instruments: 
+
+            try: 
+
+                symbol = str(inst.get("instrument_name") or "") 
+
+                strike = self._f(inst.get("strike")) 
+
+                typ = str(inst.get("option_type") or "").upper() 
+
+                option_type = "C" if typ.startswith("CALL") else "P" if typ.startswith("PUT") else "" 
+
+                exp_ms = inst.get("expiration_timestamp") 
+
+                if not symbol or strike <= 0 or not option_type or not exp_ms: 
+
+                    continue 
+
+                expiry = datetime.fromtimestamp(float(exp_ms) / 1000.0, tz=timezone.utc) 
+
+                t_years = max((expiry - now).total_seconds() / (365 * 24 * 3600), 1e-6) 
+
+                if t_years * 365 > MAX_OPTION_DTE: 
+
+                    continue 
+
+                item = summary_map.get(symbol, {}) 
+
+                oi = self._f(item.get("open_interest")) 
+
+                volume = self._f(item.get("volume")) 
+
+                mark = self._f(item.get("mark_price")) 
+
+                bid = self._f(item.get("bid_price")) 
+
+                ask = self._f(item.get("ask_price")) 
+
+                iv = self._f(item.get("mark_iv")) 
+
+                if iv > 3: 
+
+                    iv /= 100.0 
+
+                if oi <= 0 or mark <= 0 or iv <= 0: 
+
+                    continue 
+
+                rows.append(OptionRow( 
+
+                    symbol=symbol, strike=strike, option_type=option_type, 
+
+                    spot=spot, iv=iv, t_years=t_years, oi=oi, volume=volume, 
+
+                    multiplier=1.0, mark_price=mark, bid=bid, ask=ask, 
+
+                    underlying=self.currency, source="DERIBIT", 
+
+                )) 
+
+            except Exception: 
+
+                continue 
+
+        log.info("[%s] Deribit Option Rows Loaded: %d", self.currency, len(rows)) 
+
+        return rows 
+
+ 
+
+    def get_bias(self) -> Dict[str, Any]: 
+
+        data = self.fetch_option_summary() 
+
+        if not data or not data.get("success"): 
+
+            return {"bias": "NO_DATA", "call_value": 0.0, "put_value": 0.0, "net_value": 0.0} 
+
+        call = put = 0.0 
+
+        for item in data.get("result", []) or []: 
+
+            name = str(item.get("instrument_name") or "") 
+
+            typ = name.split("-")[-1] 
+
+            value = self._f(item.get("open_interest")) * self._f(item.get("mark_price")) 
+
+            if typ == "C": 
+
+                call += value 
+
+            elif typ == "P": 
+
+                put += value 
+
+        total = call + put 
+
+        if total <= 0: 
+
+            return {"bias": "NO_DATA", "call_value": call, "put_value": put, "net_value": 0.0} 
+
+        ratio = (call - put) / total 
+
+        bias = "BULLISH" if ratio > 0.08 else "BEARISH" if ratio < -0.08 else "NEUTRAL" 
+
+        return {"bias": bias, "call_value": call, "put_value": put, "net_value": call - put} 
+
+ 
+
+# ============================================================ 
+
+# SECTION 6: GREEKS / EXPOSURE ENGINE 
+
+# ============================================================ 
+
+ 
+
+def bs_greeks(S, K, sigma, T, r=0.0, option_type="C"): 
+
+    if S <= 0 or K <= 0 or sigma <= 0 or T <= 0: 
+
+        return {"delta": 0.0, "gamma": 0.0, "vega": 0.0, "vanna": 0.0} 
+
+    sqrt_t = math.sqrt(T) 
+
+    d1 = (math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrt_t) 
+
+    d2 = d1 - sigma * sqrt_t 
+
+    pdf = norm.pdf(d1) 
+
+    gamma = pdf / (S * sigma * sqrt_t) 
+
+    vega = S * pdf * sqrt_t 
+
+    delta = norm.cdf(d1) if option_type == "C" else norm.cdf(d1) - 1.0 
+
+    vanna = -pdf * d2 / sigma 
+
+    return {"delta": delta, "gamma": gamma, "vega": vega, "vanna": vanna} 
+
+ 
+
+ 
+
+def calculate_exposures(rows: List[OptionRow]) -> ExposureReport: 
+
+    report = ExposureReport() 
+
+    for row in rows: 
+
+        g = bs_greeks(row.spot, row.strike, max(row.iv, 1e-4), max(row.t_years, 1e-6), option_type=row.option_type) 
+
+        sign = 1.0 if row.option_type == "C" else -1.0 
+
+        mult_oi = row.oi * max(row.multiplier, 1.0) 
+
+        gex = g["gamma"] * mult_oi * row.spot * row.spot * 0.01 * sign 
+
+        dex = g["delta"] * mult_oi * row.spot 
+
+        vex = g["vega"] * mult_oi * 0.01 * sign 
+
+        vanna = g["vanna"] * mult_oi * 0.01 * sign 
+
+        report.net_gex += gex 
+
+        report.net_dex += dex 
+
+        report.net_vex += vex 
+
+        report.net_vanna += vanna 
+
+        report.strike_gex[row.strike] = report.strike_gex.get(row.strike, 0.0) + gex 
+
+        report.strike_dex[row.strike] = report.strike_dex.get(row.strike, 0.0) + dex 
+
+        if row.option_type == "C": 
+
+            report.call_oi += row.oi 
+
+            report.call_volume += row.volume 
+
+        else: 
+
+            report.put_oi += row.oi 
+
+            report.put_volume += row.volume 
+
+    if len(report.strike_gex) >= 2: 
+
+        strikes = np.array(sorted(report.strike_gex)) 
+
+        vals = np.array([report.strike_gex[k] for k in strikes]) 
+
+        try: 
+
+            report.gamma_density = float(np.mean(np.abs(np.gradient(vals, strikes)))) 
+
+        except Exception: 
+
+            report.gamma_density = 0.0 
+
+    if len(report.strike_gex) >= 3: 
+
+        strikes = np.array(sorted(report.strike_gex)) 
+
+        vals = np.array([report.strike_gex[k] for k in strikes]) 
+
+        try: 
+
+            report.gamma_convexity = float(np.mean(np.gradient(np.gradient(vals, strikes), strikes))) 
+
+        except Exception: 
+
+            report.gamma_convexity = 0.0 
+
+    return report 
+
+ 
+
+ 
+
+def calculate_gamma_flip(rows: List[OptionRow]) -> Optional[float]: 
+
+    if not rows: 
+
+        return None 
+
+    strikes = sorted(set(r.strike for r in rows)) 
+
+    if len(strikes) < 2: 
+
+        return None 
+
+    values = [] 
+
+    for test_spot in strikes: 
+
+        total = 0.0 
+
+        for row in rows: 
+
+            g = bs_greeks(test_spot, row.strike, max(row.iv, 1e-4), max(row.t_years, 1e-6), option_type=row.option_type) 
+
+            sign = 1.0 if row.option_type == "C" else -1.0 
+
+            total += g["gamma"] * row.oi * max(row.multiplier, 1.0) * test_spot * test_spot * 0.01 * sign 
+
+        values.append(total) 
+
+    for i in range(1, len(strikes)): 
+
+        if values[i - 1] * values[i] < 0: 
+
+            return (strikes[i - 1] + strikes[i]) / 2.0 
+
+    return min(zip(strikes, values), key=lambda x: abs(x[1]))[0] 
+
+ 
+
+ 
+
+def calculate_max_pain(rows: List[OptionRow]) -> Optional[float]: 
+
+    if not rows: 
+
+        return None 
+
+    strikes = sorted(set(r.strike for r in rows)) 
+
+    pain = {} 
+
+    for settlement in strikes: 
+
+        total = 0.0 
+
+        for row in rows: 
+
+            intrinsic = max(settlement - row.strike, 0.0) if row.option_type == "C" else max(row.strike - settlement, 0.0) 
+
+            total += intrinsic * row.oi * max(row.multiplier, 1.0) 
+
+        pain[settlement] = total 
+
+    return min(pain, key=pain.get) 
+
+ 
+
+# ============================================================ 
+
+# SECTION 7: ORDER FLOW & HISTORY 
+
+# ============================================================ 
+
+ 
+
+def calculate_orderflow(trades: List[TradePrint]) -> Tuple[float, float]: 
+
+    if not trades: 
+
+        return 0.0, 0.0 
+
+    buy = sum(t.size for t in trades if t.side == "buy") 
+
+    sell = sum(t.size for t in trades if t.side == "sell") 
+
+    total = buy + sell 
+
+    if total <= 0: 
+
+        return 0.0, 0.0 
+
+    return (buy - sell) / total, buy - sell 
+
+ 
+
+ 
+
+class HistoryEngine: 
+
+    def __init__(self): 
+
+        self.snapshots: List[MarketSnapshot] = [] 
+
+        self.volume_log: List[float] = [] 
+
+        self.max_history = 5000 
+
+ 
+
+    def add(self, snapshot: MarketSnapshot): 
+
+        self.snapshots.append(snapshot) 
+
+        if snapshot.volume > 0: 
+
+            self.volume_log.append(snapshot.volume) 
+
+            self.volume_log = self.volume_log[-200:] 
+
+        self.snapshots = self.snapshots[-self.max_history:] 
+
+ 
+
+    def price_momentum(self, current: float) -> float: 
+
+        if len(self.snapshots) < 2 or self.snapshots[-2].spot <= 0: 
+
+            return 0.0 
+
+        return (current - self.snapshots[-2].spot) / self.snapshots[-2].spot 
+
+ 
+
+    def oi_momentum(self, current: float) -> float: 
+
+        if len(self.snapshots) < 2 or self.snapshots[-2].open_interest <= 0: 
+
+            return 0.0 
+
+        return (current - self.snapshots[-2].open_interest) / self.snapshots[-2].open_interest 
+
+ 
+
+# ============================================================ 
+
+# SECTION 8: STRUCTURE, VOLATILITY & LIQUIDITY 
+
+# ============================================================ 
+
+ 
+
+class MarketStructureEngine: 
+
+    def __init__(self, lookback: int = 12): 
+
+        self.lookback = lookback 
+
+ 
+
+    def analyze_structure(self, history: List[MarketSnapshot]) -> Dict[str, Any]: 
+
+        if len(history) < self.lookback: 
+
+            return {"structure": "UNKNOWN", "bos": False, "choch": False, "session_high": 0.0, "session_low": 0.0, "swing_lows": [], "swing_highs": []} 
+
+        spots = [s.spot for s in history[-self.lookback:] if s.spot > 0] 
+
+        if len(spots) < self.lookback: 
+
+            return {"structure": "UNKNOWN", "bos": False, "choch": False, "session_high": 0.0, "session_low": 0.0, "swing_lows": [], "swing_highs": []} 
+
+        highs = [spots[i] for i in range(1, len(spots)-1) if spots[i] > spots[i-1] and spots[i] > spots[i+1]] 
+
+        lows = [spots[i] for i in range(1, len(spots)-1) if spots[i] < spots[i-1] and spots[i] < spots[i+1]] 
+
+        structure = "RANGING" 
+
+        if len(highs) >= 2 and len(lows) >= 2: 
+
+            if highs[-1] > highs[-2] and lows[-1] > lows[-2]: 
+
+                structure = "BULLISH_HH_HL" 
+
+            elif highs[-1] < highs[-2] and lows[-1] < lows[-2]: 
+
+                structure = "BEARISH_LH_LL" 
+
+        current = spots[-1] 
+
+        bos_up = bool(highs and current > max(highs)) 
+
+        bos_down = bool(lows and current < min(lows)) 
+
+        bos = bos_up or bos_down 
+
+        choch = (structure == "BULLISH_HH_HL" and lows and current < lows[-1]) or (structure == "BEARISH_LH_LL" and highs and current > highs[-1]) 
+
+        return {"structure": structure, "bos": bool(bos), "bos_direction": "BULLISH" if bos_up else "BEARISH" if bos_down else "NONE", "choch": bool(choch), "session_high": max(spots), "session_low": min(spots), "swing_lows": lows, "swing_highs": highs} 
+
+ 
+
+ 
+
+class VolatilityEngine: 
+
+    def calculate_volatility(self, history: List[MarketSnapshot]) -> Dict[str, Any]: 
+
+        if len(history) < 10: 
+
+            return {"realized_vol": 0.0, "state": "NORMAL", "sample": 0} 
+
+        prices = np.array([s.spot for s in history[-30:] if s.spot > 0], dtype=float) 
+
+        if len(prices) < 3: 
+
+            return {"realized_vol": 0.0, "state": "NORMAL", "sample": len(prices)} 
+
+        returns = np.diff(np.log(prices)) 
+
+        periods_per_year = (365.0 * 24.0 * 3600.0) / max(POLL_SECONDS, 1) 
+
+        realized_vol = float(np.std(returns, ddof=1) * math.sqrt(periods_per_year)) 
+
+        state = "NORMAL" 
+
+        if realized_vol >= 1.20: 
+
+            state = "HIGH_EXPANSION" 
+
+        elif realized_vol <= 0.20: 
+
+            state = "COMPRESSION" 
+
+        return {"realized_vol": realized_vol, "state": state, "sample": len(returns)} 
+
+ 
+
+ 
+
+class LiquidityEngine: 
+
+    def check_liquidity_health(self, snapshot: MarketSnapshot) -> Dict[str, Any]: 
+
+        if snapshot.spot <= 0: 
+
+            return {"healthy": False, "reason": "Invalid Spot"} 
+
+        if snapshot.bid <= 0 or snapshot.ask <= 0 or snapshot.ask < snapshot.bid: 
+
+            return {"healthy": False, "reason": "Missing/Invalid Bid Ask"} 
+
+        spread_pct = (snapshot.ask - snapshot.bid) / snapshot.spot 
+
+        if spread_pct > MAX_ALLOWED_SPREAD_PCT: 
+
+            return {"healthy": False, "reason": f"Abnormal Spread {spread_pct*100:.3f}%", "spread_pct": spread_pct} 
+
+        return {"healthy": True, "reason": "Liquidity Healthy", "spread_pct": spread_pct} 
+
+ 
+
+    def get_price_action_sl(self, snapshot: MarketSnapshot, structure: Dict[str, Any], action: str) -> float: 
+
+        if action == "LONG": 
+
+            ref = structure.get("swing_lows", [])[-1] if structure.get("swing_lows") else structure.get("session_low", snapshot.spot * 0.995) 
+
+            return round(ref * 0.999, 2) 
+
+        ref = structure.get("swing_highs", [])[-1] if structure.get("swing_highs") else structure.get("session_high", snapshot.spot * 1.005) 
+
+        return round(ref * 1.001, 2) 
+
+ 
+
+    def get_option_premium_sl_target(self, entry: float) -> Tuple[float, float, float]: 
+
+        stop_dist = max(entry * OPTION_SL_PREMIUM_PCT, entry * 0.05) 
+
+        stop = max(entry - stop_dist, entry * 0.01) 
+
+        target = entry + stop_dist * TARGET_RR 
+
+        return stop, target, stop_dist 
+
+ 
+
+# ============================================================ 
+
+# SECTION 9: OPTION SELECTION ENGINE 
+
+# ============================================================ 
+
+ 
+
+def filter_option_rows(rows: List[OptionRow], spot: float) -> List[OptionRow]: 
+
+    if spot <= 0: 
+
+        return [] 
+
+    result = [] 
+
+    for r in rows: 
+
+        distance_pct = abs(r.strike - spot) / spot * 100.0 
+
+        if distance_pct > OPTION_MAX_DISTANCE_PCT: 
+
+            continue 
+
+        if r.mark_price <= 0 or r.oi <= 0: 
+
+            continue 
+
+        if r.bid > 0 and r.ask > 0: 
+
+            spread = (r.ask - r.bid) / r.mark_price 
+
+            if spread > MAX_OPTION_SPREAD_PCT: 
+
+                continue 
+
+        result.append(r) 
+
+    return result 
+
+ 
+
+ 
+
+def dedup_option_rows(rows: List[OptionRow]) -> List[OptionRow]: 
+
+    best: Dict[str, OptionRow] = {} 
+
+    for row in rows: 
+
+        old = best.get(row.symbol) 
+
+        if old is None or (row.oi + row.volume) > (old.oi + old.volume): 
+
+            best[row.symbol] = row 
+
+    return list(best.values()) 
+
+ 
+
+ 
+
+def select_best_option(rows: List[OptionRow], action: str, spot: float) -> Optional[OptionRow]: 
+
+    typ = "C" if action == "LONG" else "P" 
+
+    candidates = [r for r in filter_option_rows(rows, spot) if r.option_type == typ] 
+
+    if not candidates: 
+
+        return None 
+
+ 
+
+    def score(r: OptionRow): 
+
+        distance = abs(r.strike - spot) / spot 
+
+        liquidity = math.log1p(r.oi) + math.log1p(r.volume) 
+
+        spread_penalty = ((r.ask - r.bid) / max(r.mark_price, 1e-9)) if r.bid > 0 and r.ask > 0 else 0.10 
+
+        return distance * 10 + spread_penalty * 5 - liquidity * 0.05 
+
+ 
+
+    return min(candidates, key=score) 
+
+ 
+
+# ============================================================ 
+
+# SECTION 10: REGIME, SAFETY & DECISION ENGINE 
+
+# ============================================================ 
+
+ 
+
+class MarketRegimeEngine: 
+
+    def detect_regime(self, snapshot, structure, vol, volume_confirmed) -> MarketRegime: 
+
+        if snapshot.spot <= 0: 
+
+            return MarketRegime.TRANSITION 
+
+        if vol["state"] == "HIGH_EXPANSION": 
+
+            return MarketRegime.HIGH_VOLATILITY 
+
+        if structure.get("bos") and structure.get("bos_direction") == "BULLISH" and snapshot.orderflow >= 0.30 and volume_confirmed: 
+
+            return MarketRegime.BREAKOUT 
+
+        if structure.get("bos") and structure.get("bos_direction") == "BEARISH" and snapshot.orderflow <= -0.30 and volume_confirmed: 
+
+            return MarketRegime.BREAKOUT 
+
+        if structure.get("structure") == "BULLISH_HH_HL" and not structure.get("choch"): 
+
+            return MarketRegime.TRENDING_BULL 
+
+        if structure.get("structure") == "BEARISH_LH_LL" and not structure.get("choch"): 
+
+            return MarketRegime.TRENDING_BEAR 
+
+        if structure.get("structure") == "RANGING": 
+
+            return MarketRegime.RANGING 
+
+        return MarketRegime.TRANSITION 
+
+ 
+
+ 
+
+class NoTradeEngine: 
+
+    def __init__(self): 
+
+        self.day_start = datetime.now(timezone.utc).date() 
+
+        self.daily_pnl = 0.0 
+
+ 
+
+    def reset_if_new_day(self): 
+
+        today = datetime.now(timezone.utc).date() 
+
+        if today != self.day_start: 
+
+            self.day_start = today 
+
+            self.daily_pnl = 0.0 
+
+ 
+
+    def update_pnl(self, pnl: float): 
+
+        self.reset_if_new_day() 
+
+        self.daily_pnl += pnl 
+
+ 
+
+    def evaluate(self, snapshot, regime, liquidity, deribit_bias, delta_bias, cooldown_ok, history_ready, trades_ok): 
+
+        self.reset_if_new_day() 
+
+        if snapshot.spot <= 0: 
+
+            return True, "NO_TRADE: Invalid Spot" 
+
+        if not history_ready: 
+
+            return True, "NO_TRADE: Building Market History" 
+
+        if not trades_ok: 
+
+            return True, "NO_TRADE: Delta Trade Feed Unavailable" 
+
+        if deribit_bias.get("bias") == "NO_DATA": 
+
+            return True, "NO_TRADE: Deribit Data Unavailable" 
+
+        if delta_bias.get("bias") == "NO_DATA": 
+
+            return True, "NO_TRADE: Delta Option Data Unavailable" 
+
+        if not liquidity.get("healthy"): 
+
+            return True, f"NO_TRADE: {liquidity.get('reason')}" 
+
+        if regime == MarketRegime.HIGH_VOLATILITY: 
+
+            return True, "NO_TRADE: Extreme Volatility" 
+
+        if regime in (MarketRegime.TRANSITION, MarketRegime.RANGING, MarketRegime.LOW_VOLATILITY): 
+
+            return True, f"NO_TRADE: Regime={regime.value}" 
+
+        if self.daily_pnl <= -(ACCOUNT_EQUITY * MAX_DAILY_LOSS): 
+
+            return True, "NO_TRADE: Daily Max Loss Reached" 
+
+        if not cooldown_ok: 
+
+            return True, "NO_TRADE: Cooldown / Active Position" 
+
+        if deribit_bias["bias"] in ("BULLISH", "BEARISH") and delta_bias["bias"] in ("BULLISH", "BEARISH") and deribit_bias["bias"] != delta_bias["bias"]: 
+
+            return True, f"NO_TRADE: Cross-Venue Conflict {delta_bias['bias']} vs {deribit_bias['bias']}" 
+
+        return False, "TRADE_ALLOWED" 
+
+ 
+
+ 
+
+class DecisionEngine: 
+
+    def __init__(self): 
+
+        self.structure = MarketStructureEngine() 
+
+        self.volatility = VolatilityEngine() 
+
+        self.liquidity = LiquidityEngine() 
+
+        self.regime = MarketRegimeEngine() 
+
+        self.safety = NoTradeEngine() 
+
+ 
+
+    def _score(self, snapshot, exposure, deribit, delta, structure, price_mom, oi_mom, volume_confirmed): 
+
+        bull = bear = 0.0 
+
+        diag = [] 
+
+ 
+
+        if snapshot.orderflow >= 0.30: 
+
+            bull += 12; diag.append("ORDERFLOW=BULLISH") 
+
+        elif snapshot.orderflow <= -0.30: 
+
+            bear += 12; diag.append("ORDERFLOW=BEARISH") 
+
+ 
+
+        if snapshot.cvd > 0: 
+
+            bull += 8; diag.append("CVD=BULLISH") 
+
+        elif snapshot.cvd < 0: 
+
+            bear += 8; diag.append("CVD=BEARISH") 
+
+ 
+
+        if price_mom > 0 and oi_mom > 0: 
+
+            bull += 10; diag.append("PRICE_OI=LONG_BUILDUP") 
+
+        elif price_mom < 0 and oi_mom > 0: 
+
+            bear += 10; diag.append("PRICE_OI=SHORT_BUILDUP") 
+
+        elif price_mom > 0 and oi_mom < 0: 
+
+            diag.append("PRICE_UP_OI_DOWN=SHORT_COVERING") 
+
+        elif price_mom < 0 and oi_mom < 0: 
+
+            diag.append("PRICE_DOWN_OI_DOWN=LONG_UNWINDING") 
+
+ 
+
+        total_oi = exposure.call_oi + exposure.put_oi 
+
+        if total_oi > 0: 
+
+            cr = exposure.call_oi / total_oi 
+
+            pr = exposure.put_oi / total_oi 
+
+            if cr > 0.60: 
+
+                bull += 5; diag.append("CALL_OI_DOMINANT") 
+
+            elif pr > 0.60: 
+
+                bear += 5; diag.append("PUT_OI_DOMINANT") 
+
+ 
+
+        total_vol = exposure.call_volume + exposure.put_volume 
+
+        if total_vol > 0: 
+
+            cr = exposure.call_volume / total_vol 
+
+            pr = exposure.put_volume / total_vol 
+
+            if cr > 0.60: 
+
+                bull += 5; diag.append("CALL_VOLUME_DOMINANT") 
+
+            elif pr > 0.60: 
+
+                bear += 5; diag.append("PUT_VOLUME_DOMINANT") 
+
+ 
+
+        if exposure.net_gex > 0: 
+
+            diag.append("GEX=POSITIVE") 
+
+        elif exposure.net_gex < 0: 
+
+            diag.append("GEX=NEGATIVE") 
+
+ 
+
+        if exposure.gamma_flip: 
+
+            if exposure.net_gex > 0 and snapshot.spot > exposure.gamma_flip: 
+
+                bull += 6; diag.append("GAMMA=POSITIVE_ABOVE_FLIP") 
+
+            elif exposure.net_gex < 0 and snapshot.spot < exposure.gamma_flip: 
+
+                bear += 6; diag.append("GAMMA=NEGATIVE_BELOW_FLIP") 
+
+            else: 
+
+                diag.append("GAMMA=NEUTRAL_LOCATION") 
+
+ 
+
+        if exposure.net_vanna > 0: 
+
+            diag.append("VANNA=POSITIVE") 
+
+            if price_mom > 0 and snapshot.orderflow >= 0: 
+
+                bull += 3; diag.append("VANNA_CONFIRM=BULL") 
+
+        elif exposure.net_vanna < 0: 
+
+            diag.append("VANNA=NEGATIVE") 
+
+            if price_mom < 0 and snapshot.orderflow <= 0: 
+
+                bear += 3; diag.append("VANNA_CONFIRM=BEAR") 
+
+ 
+
+        if deribit.get("bias") == "BULLISH": 
+
+            bull += 8; diag.append("DERIBIT=BULLISH") 
+
+        elif deribit.get("bias") == "BEARISH": 
+
+            bear += 8; diag.append("DERIBIT=BEARISH") 
+
+ 
+
+        if delta.get("bias") == "BULLISH": 
+
+            bull += 6; diag.append("DELTA=BULLISH") 
+
+        elif delta.get("bias") == "BEARISH": 
+
+            bear += 6; diag.append("DELTA=BEARISH") 
+
+ 
+
+        if deribit.get("bias") == delta.get("bias") and deribit.get("bias") in ("BULLISH", "BEARISH"): 
+
+            if deribit["bias"] == "BULLISH": bull += 5 
+
+            else: bear += 5 
+
+            diag.append("CROSS_VENUE=AGREE") 
+
+ 
+
+        st = structure.get("structure") 
+
+        if st == "BULLISH_HH_HL": 
+
+            bull += 8; diag.append("STRUCTURE=BULLISH") 
+
+        elif st == "BEARISH_LH_LL": 
+
+            bear += 8; diag.append("STRUCTURE=BEARISH") 
+
+        if structure.get("bos_direction") == "BULLISH": 
+
+            bull += 6; diag.append("BOS=BULLISH") 
+
+        elif structure.get("bos_direction") == "BEARISH": 
+
+            bear += 6; diag.append("BOS=BEARISH") 
+
+        if structure.get("choch"): 
+
+            bull *= 0.80; bear *= 0.80; diag.append("CHOCH=WARNING") 
+
+ 
+
+        if volume_confirmed: 
+
+            if price_mom > 0: 
+
+                bull += 5; diag.append("VOLUME=EXPANSION_BULL") 
+
+            elif price_mom < 0: 
+
+                bear += 5; diag.append("VOLUME=EXPANSION_BEAR") 
+
+ 
+
+        confidence = min(100.0, max(bull, bear)) 
+
+        return bull, bear, confidence, diag 
+
+ 
+
+    def decide(self, snapshot: MarketSnapshot, exposure: ExposureReport, deribit: dict, delta: dict, history: HistoryEngine, cooldown_ok: bool, trades_ok: bool): 
+
+        structure = self.structure.analyze_structure(history.snapshots) 
+
+        vol = self.volatility.calculate_volatility(history.snapshots) 
+
+        liquidity = self.liquidity.check_liquidity_health(snapshot) 
+
+        volume_confirmed = False 
+
+        if len(history.volume_log) >= 10 and snapshot.volume > 0: 
+
+            avg = float(np.mean(history.volume_log[-30:])) 
+
+            volume_confirmed = avg > 0 and snapshot.volume >= avg * 1.30 
+
+ 
+
+        regime = self.regime.detect_regime(snapshot, structure, vol, volume_confirmed) 
+
+        blocked, block_reason = self.safety.evaluate( 
+
+            snapshot, regime, liquidity, deribit, delta, cooldown_ok, 
+
+            len(history.snapshots) >= MIN_HISTORY, trades_ok, 
+
+        ) 
+
+        if blocked: 
+
+            return Signal("NO_TRADE", "NONE", 0, 0, 0, 0, 0, snapshot.symbol, underlying=snapshot.underlying, reason=block_reason) 
+
+ 
+
+        price_mom = history.price_momentum(snapshot.spot) 
+
+        oi_mom = history.oi_momentum(snapshot.open_interest) 
+
+        bull, bear, confidence, diag = self._score(snapshot, exposure, deribit, delta, structure, price_mom, oi_mom, volume_confirmed) 
+
+        gap = abs(bull - bear) 
+
+ 
+
+        action = "LONG" if bull > bear else "SHORT" if bear > bull else "NO_TRADE" 
+
+        if gap < SCORE_GAP_MIN: 
+
+            action = "NO_TRADE"; diag.append(f"SCORE_GAP_LOW={gap:.1f}") 
+
+        if confidence < MIN_CONFIDENCE: 
+
+            action = "NO_TRADE"; diag.append(f"CONFIDENCE_LOW={confidence:.1f}") 
+
+ 
+
+        confirmations = 0 
+
+        if action == "LONG": 
+
+            confirmations += snapshot.orderflow >= 0.30 
+
+            confirmations += snapshot.cvd > 0 
+
+            confirmations += price_mom > 0 and oi_mom > 0 
+
+            confirmations += deribit.get("bias") == "BULLISH" 
+
+            confirmations += delta.get("bias") == "BULLISH" 
+
+            confirmations += structure.get("structure") == "BULLISH_HH_HL" 
+
+        elif action == "SHORT": 
+
+            confirmations += snapshot.orderflow <= -0.30 
+
+            confirmations += snapshot.cvd < 0 
+
+            confirmations += price_mom < 0 and oi_mom > 0 
+
+            confirmations += deribit.get("bias") == "BEARISH" 
+
+            confirmations += delta.get("bias") == "BEARISH" 
+
+            confirmations += structure.get("structure") == "BEARISH_LH_LL" 
+
+        confirmations = int(confirmations) 
+
+        diag.append(f"CONFIRMATIONS={confirmations}") 
+
+        if action != "NO_TRADE" and confirmations < MIN_CONFIRMATIONS: 
+
+            action = "NO_TRADE"; diag.append("CONFIRMATIONS_LOW") 
+
+ 
+
+        reason = f"Regime={regime.value} | Bull={bull:.1f} | Bear={bear:.1f} | Gap={gap:.1f} | " + ", ".join(diag) 
+
+        if action == "NO_TRADE": 
+
+            return Signal("NO_TRADE", "NONE", confidence, 0, 0, 0, 0, snapshot.symbol, underlying=snapshot.underlying, reason=reason) 
+
+ 
+
+        # Instrument Selection: Futures vs Options 
+
+        if TRADE_INSTRUMENT_MODE == "FUTURE_ONLY": 
+
+            instrument = "FUTURE" 
+
+        elif TRADE_INSTRUMENT_MODE == "OPTION_ONLY": 
+
+            instrument = "OPTION" 
+
+        else: 
+
+            instrument = "FUTURE" if abs(exposure.net_vex) > VEX_FUTURE_THRESHOLD else "OPTION" 
+
+ 
+
+        selected = None 
+
+        if instrument == "OPTION": 
+
+            selected = select_best_option(snapshot.option_rows, action, snapshot.spot) 
+
+            if selected is None: 
+
+                instrument = "FUTURE" 
+
+                diag.append("OPTION_SELECTION_FAILED=FUTURE_FALLBACK") 
+
+ 
+
+        if instrument == "FUTURE": 
+
+            entry = snapshot.ask if action == "LONG" and snapshot.ask > 0 else snapshot.bid if action == "SHORT" and snapshot.bid > 0 else snapshot.spot 
+
+            if SL_TYPE == "PRICE_ACTION": 
+
+                stop = self.liquidity.get_price_action_sl(snapshot, structure, action) 
+
+                stop_dist = abs(entry - stop) 
+
+            else: 
+
+                atr = snapshot.atr if snapshot.atr > 0 else snapshot.spot * 0.005 
+
+                stop_dist = atr * SL_ATR_MULT 
+
+                stop = entry - stop_dist if action == "LONG" else entry + stop_dist 
+
+            target = entry + stop_dist * TARGET_RR if action == "LONG" else entry - stop_dist * TARGET_RR 
+
+            multiplier = 1.0 
+
+            symbol = snapshot.symbol 
+
+        else: 
+
+            entry = selected.ask if selected.ask > 0 else selected.mark_price 
+
+            stop, target, stop_dist = self.liquidity.get_option_premium_sl_target(entry) 
+
+            multiplier = max(selected.multiplier, 1.0) 
+
+            symbol = selected.symbol 
+
+ 
+
+        risk_amount = ACCOUNT_EQUITY * RISK_PER_TRADE 
+
+        risk_per_contract = abs(entry - stop) * multiplier 
+
+        qty = math.floor(risk_amount / risk_per_contract) if risk_per_contract > 0 else 0 
+
+ 
+
+        valid_structure = (action == "LONG" and stop < entry < target) or (action == "SHORT" and target < entry < stop) 
+
+        if entry <= 0 or stop <= 0 or target <= 0 or qty <= 0 or not valid_structure: 
+
+            return Signal("NO_TRADE", "NONE", confidence, 0, 0, 0, 0, snapshot.symbol, underlying=snapshot.underlying, reason=reason + " | RISK_GATE_FAILED") 
+
+ 
+
+        return Signal( 
+
+            action=action, instrument=instrument, score=confidence, 
+
+            entry=entry, stop=stop, target=target, quantity=qty, 
+
+            symbol=snapshot.symbol, underlying=snapshot.underlying, 
+
+            option_symbol=selected.symbol if selected else "", 
+
+            strike=selected.strike if selected else None, option_type=selected.option_type if selected else "", 
+
+            reason=reason, trailing_distance=max(stop_dist * 0.5, entry * 0.002), multiplier=multiplier, 
+
+        ) 
+
+ 
+
+# ============================================================ 
+
+# SECTION 11: PAPER EXECUTION & COOLDOWN 
+
+# ============================================================ 
+
+ 
+
+class PaperTradeEngine: 
+
+    def __init__(self, fee_rate: float = 0.0004): 
+
+        self.active_trade: Optional[Dict[str, Any]] = None 
+
+        self.trade_history: List[Dict[str, Any]] = [] 
+
+        self.fee_rate = fee_rate 
+
+        self.total_net_pnl = 0.0 
+
+        self.total_fees = 0.0 
+
+        self.wins = 0 
+
+        self.losses = 0 
+
+ 
+
+    def enter_trade(self, signal: Signal): 
+
+        if self.active_trade is not None or signal.quantity <= 0: 
+
+            return False 
+
+        entry_value = signal.entry * signal.quantity * signal.multiplier 
+
+        entry_fee = entry_value * self.fee_rate 
+
+        self.active_trade = { 
+
+            "side": signal.action, 
+
+            "instrument": signal.instrument, 
+
+            "underlying": signal.underlying, 
+
+            "symbol": signal.option_symbol if signal.instrument == "OPTION" else signal.symbol, 
+
+            "entry_price": signal.entry, 
+
+            "stop_loss": signal.stop, 
+
+            "target": signal.target, 
+
+            "quantity": signal.quantity, 
+
+            "multiplier": signal.multiplier, 
+
+            "entry_fee": entry_fee, 
+
+            "entry_time": datetime.now(timezone.utc).isoformat(), 
+
+            "highest": signal.entry, 
+
+            "lowest": signal.entry, 
+
+            "initial_risk": abs(signal.entry - signal.stop), 
+
+            "trailing_distance": signal.trailing_distance, 
+
+            "status": "OPEN", 
+
+        } 
+
+        log.info("[%s] PAPER ENTRY | %s %s (%s) | Qty=%d | Entry=%.4f | SL=%.4f | Target=%.4f", 
+
+                 signal.underlying, signal.action, self.active_trade["symbol"], signal.instrument, 
+
+                 signal.quantity, signal.entry, signal.stop, signal.target) 
+
+        return True 
+
+ 
+
+    def update_trailing(self, current_price: float): 
+
+        t = self.active_trade 
+
+        if not t or current_price <= 0: 
+
+            return 
+
+        entry = t["entry_price"] 
+
+        risk = max(t["initial_risk"], 1e-9) 
+
+        if t["side"] == "LONG": 
+
+            t["highest"] = max(t["highest"], current_price) 
+
+            favorable_r = (t["highest"] - entry) / risk 
+
+            if favorable_r >= TRAIL_START_R: 
+
+                new_stop = t["highest"] - t["trailing_distance"] 
+
+                if new_stop > t["stop_loss"] and new_stop < current_price: 
+
+                    t["stop_loss"] = new_stop 
+
+        else: 
+
+            t["lowest"] = min(t["lowest"], current_price) 
+
+            favorable_r = (entry - t["lowest"]) / risk 
+
+            if favorable_r >= TRAIL_START_R: 
+
+                new_stop = t["lowest"] + t["trailing_distance"] 
+
+                if new_stop < t["stop_loss"] and new_stop > current_price: 
+
+                    t["stop_loss"] = new_stop 
+
+ 
+
+    def check_exit(self, current_price: float) -> Optional[Dict[str, Any]]: 
+
+        t = self.active_trade 
+
+        if not t or current_price <= 0: 
+
+            return None 
+
+        self.update_trailing(current_price) 
+
+        reason = None 
+
+        if t["side"] == "LONG": 
+
+            if current_price <= t["stop_loss"]: reason = "STOP_LOSS" 
+
+            elif current_price >= t["target"]: reason = "TARGET" 
+
+        else: 
+
+            if current_price >= t["stop_loss"]: reason = "STOP_LOSS" 
+
+            elif current_price <= t["target"]: reason = "TARGET" 
+
+        if reason is None: 
+
+            return None 
+
+ 
+
+        qty = t["quantity"] 
+
+        mult = t["multiplier"] 
+
+        if t["side"] == "LONG": 
+
+            gross = (current_price - t["entry_price"]) * qty * mult 
+
+        else: 
+
+            gross = (t["entry_price"] - current_price) * qty * mult 
+
+        exit_fee = current_price * qty * mult * self.fee_rate 
+
+        fees = t["entry_fee"] + exit_fee 
+
+        net = gross - fees 
+
+        t.update({ 
+
+            "exit_price": current_price, "exit_reason": reason, 
+
+            "exit_fee": exit_fee, "total_fees": fees, 
+
+            "gross_pnl": gross, "net_pnl": net, 
+
+            "exit_time": datetime.now(timezone.utc).isoformat(), "status": "CLOSED", 
+
+        }) 
+
+        self.trade_history.append(t.copy()) 
+
+        self.total_net_pnl += net 
+
+        self.total_fees += fees 
+
+        if net > 0: self.wins += 1 
+
+        elif net < 0: self.losses += 1 
+
+        with open(TRADE_FILE, "a", encoding="utf-8") as f: 
+
+            f.write(json.dumps(t, default=str) + "\n") 
+
+        log.info("[%s] PAPER EXIT | %s | %s | Entry=%.4f Exit=%.4f | %s | NetPnL=%.2f", 
+
+                 t.get("underlying", "ASSET"), t["side"], t["symbol"], t["entry_price"], current_price, reason, net) 
+
+        self.active_trade = None 
+
+        return t 
+
+ 
+
+ 
+
+class CooldownManager: 
+
+    def __init__(self): 
+
+        self.last_trade_time = 0.0 
+
+ 
+
+    def mark(self): 
+
+        self.last_trade_time = time.time() 
+
+ 
+
+    def is_allowed(self): 
+
+        return time.time() - self.last_trade_time >= COOLDOWN_SECONDS 
+
+ 
+
+ 
+
+class ExecutionEngine: 
+
+    def __init__(self, paper: PaperTradeEngine, cooldown: CooldownManager): 
+
+        self.paper = paper 
+
+        self.cooldown = cooldown 
+
+ 
+
+    def execute_signal(self, signal: Signal): 
+
+        if signal.action == "NO_TRADE": 
+
+            return False 
+
+        if MODE != "PAPER": 
+
+            log.error("SAFETY: Invalid mode. Execution blocked.") 
+
+            return False 
+
+        entered = self.paper.enter_trade(signal) 
+
+        if entered: 
+
+            self.cooldown.mark() 
+
+        return entered 
+
+ 
+
+ 
+
+def validate_snapshot(snapshot: MarketSnapshot) -> Tuple[bool, str]: 
+
+    if snapshot.spot <= 0: 
+
+        return False, "Spot price zero/unavailable" 
+
+    if not math.isfinite(snapshot.spot): 
+
+        return False, "Spot price non-finite" 
+
+    if snapshot.bid > 0 and snapshot.ask > 0 and snapshot.ask < snapshot.bid: 
+
+        return False, "Invalid bid/ask" 
+
+    return True, "OK" 
+
+ 
+
+# ============================================================ 
+
+# SECTION 12: MULTI-ASSET STATE & RUN CYCLE 
+
+# ============================================================ 
+
+ 
+
+def build_asset_state(http: HTTPClient, asset: str) -> Dict[str, Any]: 
+
+    cfg = ASSET_CONFIGS[asset] 
+
+    paper = PaperTradeEngine() 
+
+    cooldown = CooldownManager() 
+
+    return { 
+
+        "delta": DeltaDataEngine(http, symbol=cfg["delta_symbol"], underlying=asset), 
+
+        "deribit": DeribitDataEngine(http, currency=cfg["deribit_currency"]), 
+
+        "history": HistoryEngine(), 
+
+        "decision": DecisionEngine(), 
+
+        "paper": paper, 
+
+        "cooldown": cooldown, 
+
+        "execution": ExecutionEngine(paper, cooldown), 
+
+    } 
+
+ 
+
+ 
+
+def run_asset_cycle(asset: str, state: Dict[str, Any]): 
+
+    delta: DeltaDataEngine = state["delta"] 
+
+    deribit: DeribitDataEngine = state["deribit"] 
+
+    history: HistoryEngine = state["history"] 
+
+    decision: DecisionEngine = state["decision"] 
+
+    paper: PaperTradeEngine = state["paper"] 
+
+    cooldown: CooldownManager = state["cooldown"] 
+
+    execution: ExecutionEngine = state["execution"] 
+
+ 
+
+    snapshot = delta.fetch_snapshot() 
+
+    valid, reason = validate_snapshot(snapshot) 
+
+    if not valid: 
+
+        log.warning("[%s] CYCLE SKIPPED | %s", asset, reason) 
+
+        return 
+
+ 
+
+    # Check active position exit first 
+
+    if paper.active_trade is not None: 
+
+        active = paper.active_trade 
+
+        if active["instrument"] == "OPTION": 
+
+            current_rows = dedup_option_rows(delta.build_option_rows(snapshot.spot) + deribit.build_option_rows(snapshot.spot)) 
+
+            price_map = {r.symbol: (r.bid if active["side"] == "SHORT" and r.bid > 0 else r.ask if r.bid > 0 else r.mark_price) for r in current_rows} 
+
+            current_price = price_map.get(active["symbol"], active["entry_price"]) 
+
+        else: 
+
+            current_price = snapshot.bid if active["side"] == "SHORT" and snapshot.bid > 0 else snapshot.ask if snapshot.ask > 0 else snapshot.spot 
+
+        closed = paper.check_exit(current_price) 
+
+        if closed: 
+
+            decision.safety.update_pnl(closed["net_pnl"]) 
+
+            cooldown.mark() 
+
+        if paper.active_trade is not None: 
+
+            log.info("[%s] POSITION ACTIVE | %s | Current=%.4f | SL=%.4f | Target=%.4f", 
+
+                     asset, active["symbol"], current_price, active["stop_loss"], active["target"]) 
+
+            return 
+
+ 
+
+    snapshot.trades = delta.fetch_recent_trades(100) 
+
+    snapshot.orderflow, snapshot.cvd = calculate_orderflow(snapshot.trades) 
+
+    snapshot.atr = delta.compute_atr(14, snapshot.spot) 
+
+ 
+
+    delta_rows = delta.build_option_rows(snapshot.spot) 
+
+    deribit_rows = deribit.build_option_rows(snapshot.spot) 
+
+    snapshot.option_rows = dedup_option_rows(delta_rows + deribit_rows) 
+
+ 
+
+    if not snapshot.trades: 
+
+        log.warning("[%s] ORDER FLOW unavailable — cycle will be NO_TRADE", asset) 
+
+ 
+
+    history.add(snapshot) 
+
+ 
+
+    exposure = calculate_exposures(snapshot.option_rows) 
+
+    exposure.gamma_flip = calculate_gamma_flip(snapshot.option_rows) 
+
+    exposure.max_pain = calculate_max_pain(snapshot.option_rows) 
+
+ 
+
+    deribit_bias = deribit.get_bias() 
+
+    delta_bias = delta.compute_bias(delta_rows) 
+
+    cooldown_ok = cooldown.is_allowed() and paper.active_trade is None 
+
+ 
+
+    signal = decision.decide(snapshot, exposure, deribit_bias, delta_bias, history, cooldown_ok, delta.last_trade_fetch_ok) 
+
+ 
+
+    log.info("=" * 78) 
+
+    log.info("[%s] V8.5 DECISION | Spot=%.2f | OF=%.3f | CVD=%.2f", asset, snapshot.spot, snapshot.orderflow, snapshot.cvd) 
+
+    log.info("[%s] Options=%d (Delta=%d, Deribit=%d) | GEX=%.2f | Vanna=%.2f | GammaFlip=%s | MaxPain=%s", 
+
+             asset, len(snapshot.option_rows), len(delta_rows), len(deribit_rows), exposure.net_gex, exposure.net_vanna, exposure.gamma_flip, exposure.max_pain) 
+
+    log.info("[%s] DeltaBias=%s | DeribitBias=%s | SIGNAL=%s | SCORE=%.1f%% | Inst=%s", 
+
+             asset, delta_bias.get("bias"), deribit_bias.get("bias"), signal.action, signal.score, signal.instrument) 
+
+    if signal.action != "NO_TRADE": 
+
+        log.info("[%s] Traded Symbol=%s | Entry=%.4f | SL=%.4f | Target=%.4f | Qty=%d", 
+
+                 asset, signal.option_symbol if signal.instrument == "OPTION" else signal.symbol, signal.entry, signal.stop, signal.target, signal.quantity) 
+
+    log.info("[%s] Reason=%s", asset, signal.reason) 
+
+    log.info("=" * 78) 
+
+ 
+
+    if signal.action != "NO_TRADE" and paper.active_trade is None: 
+
+        execution.execute_signal(signal) 
+
+ 
+
+# ============================================================ 
+
+# SECTION 13: MAIN 
+
+# ============================================================ 
+
+ 
+
+def main(): 
+
+    log.info("============================================================") 
+
+    log.info("MASTER ALGO %s STARTED", ALGO_VERSION) 
+
+    log.info("ASSETS=%s | MODE=%s | LIVE ORDERS=HARD BLOCKED", TRADED_ASSETS, MODE) 
+
+    log.info("Delta=%s | Deribit=%s | Poll=%ss", DELTA_BASE_URL, DERIBIT_BASE_URL, POLL_SECONDS) 
+
+    log.info("============================================================") 
+
+ 
+
+    http = HTTPClient() 
+
+    asset_states = {asset: build_asset_state(http, asset) for asset in TRADED_ASSETS} 
+
+ 
+
+    while True: 
+
+        cycle_start = time.time() 
+
+        for asset in TRADED_ASSETS: 
+
+            try: 
+
+                run_asset_cycle(asset, asset_states[asset]) 
+
+            except KeyboardInterrupt: 
+
+                log.info("Algorithm stopped by user.") 
+
+                return 
+
+            except Exception as exc: 
+
+                log.exception("[%s] MAIN CYCLE ERROR: %s", asset, exc) 
+
+        elapsed = time.time() - cycle_start 
+
+        time.sleep(max(1, POLL_SECONDS - elapsed)) 
+
+ 
+
+ 
+
+if __name__ == "__main__": 
+
+    main() aa check karine kaho

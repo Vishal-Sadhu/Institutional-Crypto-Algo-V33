@@ -1,0 +1,101 @@
+# .gitignore for E:\V33_Complete_Download\V 3.3
+# Phase 0 — Baseline commit
+
+# === Secrets and credentials ===
+*.env
+.env.*
+secrets/
+credentials/
+*_key.txt
+*_secret.txt
+*.pem
+*.p12
+api_keys*
+
+# === Python cache ===
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# === Virtual environments (do NOT commit venvs) ===
+venv/
+.venv/
+env/
+.env/
+# D: venv is external — not in project tree
+
+# === Large data files (store in D:\Crypto_Algo_Resources\data or data/ content subdirs) ===
+# Track directory structure (.gitkeep) but not large data files
+data/raw_immutable/*
+data/normalized/*
+data/proxy/*
+data/paper/*
+data/backups/*
+!data/raw_immutable/.gitkeep
+!data/normalized/.gitkeep
+!data/reference/.gitkeep
+!data/proxy/.gitkeep
+!data/paper/.gitkeep
+!data/backups/.gitkeep
+*.parquet
+*.arrow
+*.zst
+*.tar.gz
+*.tar.bz2
+*.zip
+
+# === Logs (keep structure, exclude content) ===
+logs/*.log
+logs/*.log.*
+
+# === JupyterLab ===
+.ipynb_checkpoints/
+*.ipynb
+
+# === IDE ===
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# === OS ===
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# === ML artifacts (large, stored in D:) ===
+*.pkl
+*.joblib
+*.pt
+*.pth
+mlruns/
+mlartifacts/
+
+# === Temporary ===
+tmp/
+temp/
+*.tmp
+
+# === Graft cache (not source) ===
+graft/.cache/
+
+# === DVC remote caches ===
+.dvc/cache/
+.dvc/tmp/
+
+# Keep data/reports/*.json and *.csv (small manifests) — DO commit these
+!data/reports/run_manifest.json
+!data/reports/source_manifest.json
+!data/reports/proxy_mapping.yaml
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+# Local MCP configuration
+.perch/mcp.json

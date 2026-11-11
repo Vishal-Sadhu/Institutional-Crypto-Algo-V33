@@ -1,0 +1,90 @@
+PHASE 1B WAVE 1A — FILE TRACEABILITY
+Generated after Wave 1A closure cleanup. Not a substitute for git history.
+Git branch at generation: master
+Working tree: DIRTY (unrelated tracked + untracked files present).
+No branch created (unsafe on this dirty tree).
+
+SHA-256 is of the file bytes on disk at generation time.
+
+========================================================================
+WAVE1A_CHANGE
+========================================================================
+path	sha256	classification
+features/microstructure.py	79949bcbc2bd9624bea760f5a30a62f8947af3e2aa9989ebbc1a541e14f61fb8	WAVE1A_CHANGE
+features/feature_builder.py	ecb5d6610b4f848a842c4a89c52f69ac002cac088ade6adb54053d0278010750	WAVE1A_CHANGE
+features/feature_manifest.py	943a51450ab3f654d3c40e0949b9a1d45709d612684777a6f6fe92f475cd4fe2	WAVE1A_CHANGE
+datasets/_phase1b_wave1a_microstructure.py	a7c87792024c9407c7adafe0bd197f482d1e89534b8a36991f6089f45fa9f0de	WAVE1A_CHANGE
+datasets/_phase6f_feature_store.py	43774c9a90df8435ec5fae1048eea75d63412e908d96e578651395c2f46580ee	WAVE1A_CHANGE
+research/topics/OFI.md	6ff3af3f7371cc03eec6b1020a447aa7f4d94cffaa2cad0bcf16e1e5bd23e0a0	WAVE1A_CHANGE
+research/library/KNOWLEDGE_COVERAGE_MATRIX.md	347016b2d8dfcdae1dd19c1554533102793bea8e47c48403dbe4e1d4e5fae491	WAVE1A_CHANGE
+docs/PHASE1B_WAVE1A_FILES.txt	compute_with_sha256sum	WAVE1A_CHANGE
+
+========================================================================
+PRE_EXISTING_OR_UNRELATED_DIRTY
+========================================================================
+Listed from `git status --short` at generation. Not hashed here (not Wave 1A;
+includes secrets, bytecode, large CSVs). Do not treat as Wave 1A scope.
+Hashes omitted: HASH_SKIPPED_UNRELATED
+
+tracked_modified:
+  .env.example
+  adapters/delta_adapter.py
+  adapters/deribit_adapter.py
+  analytics/dealer_gex.py
+  analytics/delta_vs_deribit_engine.py
+  backtesting/backtest_engine.py
+  backtesting/data/BTC_trades_30d.csv
+  backtesting/data/delta_BTC_USDT_1m.csv
+  backtesting/data/deribit_BTC-PERPETUAL_1m.csv
+  config/config.yaml
+  config/settings.py
+  execution/execution_engine.py
+  execution/execution_intelligence.py
+  main_async.py
+  risk/kill_switch.py
+  risk/risk_manager.py
+  scoring/institutional_scorer.py
+  (plus *.pyc under adapters/, analytics/, backtesting/, config/, scoring/)
+
+untracked_not_wave1a (directories/files; Wave 1A files above are a subset of untracked features/ datasets/ research/):
+  .env                          HASH_SKIPPED_SECRET
+  adapters/callback_tasks.py
+  adapters/delta_timestamps.py
+  adapters/delta_ws_marketdata.py
+  analytics/cvd_engine (pyc)
+  backtesting/_diag_score_breakdown.py
+  backtesting/generate_candidate_dataset.py
+  backtesting/production_parity.py
+  backtesting/data/BTC_trades_180d.csv
+  backtesting/data/diag_180d_ms65.json
+  backtesting/data/diag_180d_ms75.json
+  config/execution_mode.py
+  diagnostics/
+  execution/dual_planner.py
+  execution/event_risk.py
+  execution/futures_candidate.py
+  execution/instrument_router.py
+  execution/options_*.py
+  execution/paper_*.py
+  labels/
+  logs/
+  reference_phase11_gpt56/
+  storage/
+  validation/
+  remaining datasets/* except _phase1b_wave1a_microstructure.py and _phase6f_feature_store.py
+  remaining features/* except microstructure.py, feature_builder.py, feature_manifest.py
+  remaining research/* except topics/OFI.md and library/KNOWLEDGE_COVERAGE_MATRIX.md
+
+========================================================================
+RECOMMENDED FUTURE ISOLATION
+========================================================================
+Do not create branches on this dirty master without an explicit user request.
+For later phases: copy/worktree from a clean commit, or stash only after the
+user authorizes handling of unrelated dirty files. Keep Wave work on a
+dedicated branch that contains only that phase's files.
+
+========================================================================
+FOOTER
+========================================================================
+This inventory file self-hash is not stored inside the table (self-referential).
+Recompute: python -c "import hashlib,pathlib; p=pathlib.Path('docs/PHASE1B_WAVE1A_FILES.txt'); print(hashlib.sha256(p.read_bytes()).hexdigest())"

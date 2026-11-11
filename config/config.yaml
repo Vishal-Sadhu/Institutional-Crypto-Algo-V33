@@ -1,0 +1,189 @@
+# V3.2 Institutional Crypto Trading System
+# All tunables live here. Secrets NEVER belong in this file — use .env.
+# Spec §56, §57.
+
+log_level: INFO
+log_file: null
+
+ws:
+  reconnect_attempts: 10
+  reconnect_base_delay_s: 1.0
+  reconnect_max_delay_s: 60.0
+  heartbeat_interval_s: 15.0
+  ping_timeout_s: 10.0
+  sequence_gap_reset: true
+  circuit_breaker_errors: 5
+  circuit_breaker_cooldown_s: 30.0
+  options_poll_interval_s: 2.0
+  liquidation_poll_interval_s: 1.5
+
+risk:
+  # INR 25,000 PAPER equity at Delta India's fixed 85 INR/USD display conversion.
+  # Sizing compounds from current PAPER equity; this is not a fixed trade size.
+  capital_usd: 294.117647
+  risk_per_trade_pct: 0.75
+  max_concurrent_positions: 2
+  max_daily_loss_pct: 3.0
+  max_drawdown_pct: 10.0
+  max_trades_per_day_per_asset: 5
+  cooldown_after_loss_min: 30
+  no_revenge_trading: true
+  kill_data_quality_floor: 50
+  kill_data_quality_duration_s: 120
+  kill_ws_disconnect_s: 30
+  kill_deribit_stale_s: 5.0
+  kill_delta_stale_ms: 500.0
+  kill_daily_loss_pct: 3.0
+  # Hidden exit: one wick never closes; Delta L2+tape must confirm persistence.
+  exit_confirmations_required: 3
+  exit_min_break_ms: 1000.0
+  exit_adverse_book_threshold: 0.15
+  exit_adverse_tape_threshold: 0.20
+  exit_profit_arm_r: 1.0
+  exit_profit_retrace_fraction: 0.35
+  exit_disaster_r: 2.0
+
+entry:
+  min_institutional_score: 80
+  watch_institutional_score: 75
+  min_data_quality_score: 80
+  min_confirmation_score: 60
+  max_conflict_score: 60
+  confirmation_bonus_threshold: 75
+  confirmation_bonus_value: 5
+  conflict_penalty_threshold: 60
+  conflict_penalty_value: 20
+  high_iv_rank_threshold: 70
+  low_iv_rank_threshold: 30
+  deribit_fallback_min_score: 85
+  deribit_fallback_confidence_cut: 20
+
+cost:
+  delta_taker_fee_pct: 0.05
+  delta_maker_fee_pct: 0.02
+  funding_apply_threshold_h: 8.0
+  min_net_ev_usd: 0.0
+
+weights:
+  dealer_positioning: 22
+  spot_perp_cvd: 18
+  options_flow: 6
+  oi_funding: 10
+  liquidity_liquidation: 12
+  market_structure: 8
+  order_flow: 12
+  vanna_charm: 5
+  cross_exchange: 5
+  footprint: 2
+
+event_risk:
+  block_major_expiry_before_h: 1.0
+  block_major_expiry_after_h: 1.0
+  block_funding_window_min: 2.0
+  block_fomc: true
+  block_cpi: true
+
+# Phase 8A: fail-closed default. Env V32_EXECUTION_MODE overrides.
+# LIVE additionally requires V32_LIVE_CONFIRM=I_UNDERSTAND_THIS_SENDS_REAL_ORDERS
+execution:
+  mode: PAPER
+  instrument_mode: BOTH      # BOTH = futures + options independently; FUTURES or OPTIONS = one class only
+
+options_execution:
+  target_delta_abs: 0.30
+  delta_min_abs: 0.20
+  delta_max_abs: 0.45
+  min_expiry_h: 24.0
+  max_expiry_days: 45.0
+  min_oi_contracts: 10.0
+  min_volume_contracts: 0.0
+  max_spread_pct: 8.0
+  stop_premium_frac: 0.50
+  target_r: 1.5
+  max_premium_alloc_pct: 5.0
+  max_open_premium_pct: 10.0
+  delta_notional_cap_pct: 20.0
+  min_lot_max_risk_pct: 1.0
+  taker_fee_pct_of_underlying: 0.03
+  fee_cap_pct_of_premium: 12.5
+  slippage_bps: 1.0
+  time_exit_hours: 12.0
+  rank_delta_w: 40.0
+  rank_spread_w: 25.0
+  rank_oi_w: 20.0
+  rank_volume_w: 15.0
+
+disloc:
+  price_threshold_pct: 0.05
+  basis_spread_trigger_pct: 0.15
+  funding_threshold_bps: 5.0
+  iv_threshold_pct: 1.0
+  oi_threshold_pct: 5.0
+  cvd_threshold_pct: 10.0
+  ob_imbalance_diff_threshold: 0.15
+  liquidation_diff_threshold: 20.0
+  no_trade_confirmation_floor: 0.50
+  no_trade_conflict_ceiling: 0.60
+
+latency:
+  api_degraded_ms: 500
+  ws_lag_degraded_ms: 200
+  order_ack_degraded_ms: 1000
+  degraded_size_multiplier: 0.50
+
+analytics:
+  risk_free_rate: 0.0
+  cvd_history_maxlen: 10000
+  cvd_slope_window: 60
+  cvd_accel_window: 20
+  cvd_price_window: 60
+  wash_trade_window_ms: 50.0
+  gex_priority: [deribit, delta_exchange]
+  cvd_priority: [delta_exchange, binance]
+  charm_near_expiry_days: 7.0
+  vanna_iv_drop_bullish: true
+  gex_concentration_top_n: 5
+  composite_cvd_delta_weight: 0.70
+  composite_cvd_deribit_weight: 0.30
+
+assets:
+  BTC:
+    enabled: true
+    contract_multiplier: 1.0
+    usd_contract_size: 10.0
+    spot_symbol_deribit: BTC_USDC
+    perp_symbol_deribit: BTC-PERPETUAL
+    spot_symbol_delta: BTCUSDT
+    perp_symbol_delta: BTCUSDT
+    options_currency: BTC
+    wash_trade_min_notional: 500.0
+    small_trade_threshold_usd: 1000.0
+    block_trade_min_usd: 100000.0
+    options_block_min_usd: 50000.0
+    max_spread_pct: 0.08
+    min_liquidity_score: 60
+    gex_flip_tolerance_pct: 0.40
+    options_min_expiry_h: 24.0
+    options_max_expiry_days: 90.0
+    options_min_oi_contracts: 10
+    basis_spread_trigger_pct: 0.15
+  ETH:
+    enabled: true
+    contract_multiplier: 1.0
+    usd_contract_size: 10.0
+    spot_symbol_deribit: ETH_USDC
+    perp_symbol_deribit: ETH-PERPETUAL
+    spot_symbol_delta: ETHUSDT
+    perp_symbol_delta: ETHUSDT
+    options_currency: ETH
+    wash_trade_min_notional: 500.0
+    small_trade_threshold_usd: 1000.0
+    block_trade_min_usd: 100000.0
+    options_block_min_usd: 50000.0
+    max_spread_pct: 0.08
+    min_liquidity_score: 60
+    gex_flip_tolerance_pct: 0.40
+    options_min_expiry_h: 24.0
+    options_max_expiry_days: 90.0
+    options_min_oi_contracts: 10
+    basis_spread_trigger_pct: 0.15

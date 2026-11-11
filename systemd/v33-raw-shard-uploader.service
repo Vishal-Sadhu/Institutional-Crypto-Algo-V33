@@ -1,0 +1,21 @@
+[Unit]
+Description=V33 verified raw shard uploader
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/Crypto_Algo/V 3.3
+EnvironmentFile=-/etc/v33/raw-shard-uploader.env
+ExecStart="/root/Crypto_Algo/V 3.3/.venv/bin/python" -m storage.shard_uploader
+Restart=always
+RestartSec=10
+MemoryMax=256M
+MemorySwapMax=128M
+CPUWeight=50
+IOWeight=50
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
