@@ -1,5 +1,20 @@
 # NEXT SESSION
 
+**2026-11-12 D-13 IV contract:** `docs/D13_IV_UNIT_CONTRACT_20261112.md` traces native
+payload→normalization→exposure. Proven Deribit percent/decimal mismatch fixed only at
+`tools/phase4_run.py::load_events`: reuse `implied_vol_normalize(..., 'percent')`, preserve
+native IV/unit in payload and label consumer IV decimal. Archive/normalizers unchanged;
+D-13 direct callers still require decimal. Delta REST `quotes.mark_iv` formal unit remains
+unresolved from official documentation; no Delta rescaling or inference by magnitude.
+Focused D-13/IV/parity/D-14/D-16/safety **143 passed, 6 subtests, 27.48 s**; Ruff F and
+diff whitespace checks PASS. Full suite NOT RUN by instruction. Real raw/Parquet examples
+and official API/pricing references are in the report; no real-market acceptance claimed.
+Changed source/test: `tools/phase4_run.py`, `features/options_exposure.py` (docstring only),
+`tests/test_d13_iv_contract.py`; report and progress docs. No commit/push; prior work kept.
+**Phase 5 BLOCKED**: clock/freshness, Deribit timestamp semantics and concurrent OI/funding
+remain unresolved. Do not redo inventory/four-row extraction. Next bounded task only if
+requested: Deribit timestamp contract or saved clock-domain/uncertainty contract; no capture.
+
 **2026-11-12 four-row offline forensics COMPLETE (not Phase 5 acceptance):**
 `docs/PHASE5_FOUR_ROW_CLOCK_FORENSICS_20261112.md` records raw line 3 aggregate IDs
 3514883802–3514883805, all event `1794319892943` / receipt `1794319892917` (+26 ms),

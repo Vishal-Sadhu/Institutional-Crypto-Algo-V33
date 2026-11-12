@@ -3,7 +3,9 @@
 Estimated exposures under SHORT_CALLS_LONG_PUTS; never observed dealer inventory.
 Vanna is dDelta/dVol, charm is dDelta/dTimeToExpiry (per year). Forward-time
 delta change is minus charm; hedge interpretation also depends on assumed inventory.
-IV uses canonical decimal units. Missing/invalid inputs remain unavailable.
+This consumer requires decimal IV. Phase 2 storage retains native venue units;
+the Deribit replay loader explicitly converts percent to decimal before this call.
+Missing/invalid inputs remain unavailable; units are never guessed by magnitude.
 """
 from __future__ import annotations
 

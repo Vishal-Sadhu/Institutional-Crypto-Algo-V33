@@ -32,6 +32,7 @@ from execution.crosscheck import (  # noqa: E402
     run_nautilus_slice,
 )
 from features.contracts import WARMUP_INCOMPLETE, classify_feature  # noqa: E402
+from features.math_checks import implied_vol_normalize  # noqa: E402
 from replay.engine import ReplayConfig, ReplayEngine, ReplayResult  # noqa: E402
 from replay.events import CanonicalEvent, detect_session_resets, order_events  # noqa: E402
 from replay.reasons import NO_TRADE, TRADE, TRADE_CONFIRMED  # noqa: E402
@@ -169,7 +170,14 @@ def load_events(*, reference_roots=None) -> Tuple[List[CanonicalEvent], Dict[str
                     "gamma": _float_or_none(row["gamma"]),
                     "vanna": None,
                     "charm": None,
-                    "implied_volatility": _float_or_none(row["implied_volatility"]),
+                    # Stored Deribit mark_iv retains native percentage points.
+                    # D-13 model sigma is decimal; convert exactly at this boundary.
+                    "implied_volatility": implied_vol_normalize(
+                        _float_or_none(row["implied_volatility"]), "percent"
+                    ),
+                    "implied_volatility_unit": "decimal",
+                    "raw_implied_volatility": _float_or_none(row["implied_volatility"]),
+                    "raw_implied_volatility_unit": "percent",
                     "open_interest": _float_or_none(row["open_interest"]),
                     "volume": _float_or_none(row["volume"]),
                     "taker_buy_volume": None,

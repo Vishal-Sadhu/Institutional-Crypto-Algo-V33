@@ -1,5 +1,13 @@
 # MASTER PROGRESS SUMMARY
 
+**2026-11-12 D-13 IV boundary fix:** official API convention + stored price/payload checks
+verify Deribit native percent IV was fed unchanged to decimal D-13 sigma. The Phase 4 loader
+now converts once using the existing helper, retaining raw IV/unit labels. Archive and
+normalizers unchanged; Delta REST mark-IV unit remains formally unresolved, no Delta
+scaling applied. Focused **143 tests + 6 subtests PASS**, Ruff F/whitespace PASS; no full
+regression, collection, commit or push. Report: `docs/D13_IV_UNIT_CONTRACT_20261112.md`.
+Dealer assumptions and D-14/D-16 safety unchanged; **Phase 5 remains BLOCKED**.
+
 **2026-11-12 four-row forensics:** exact raw/normalized linkage verified offline for
 3514883802–3514883805: event `1794319892943`, receipt `1794319892917`, +26 ms each.
 Report: `docs/PHASE5_FOUR_ROW_CLOCK_FORENSICS_20261112.md`. Zero offset applied;
