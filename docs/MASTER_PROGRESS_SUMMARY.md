@@ -1,5 +1,53 @@
 # MASTER PROGRESS SUMMARY
 
+## Current authoritative recovery checkpoint — 2026-11-12
+
+Project: `D:\V33_Algo_Final`; runtime: `D:\V33_Runtime\venv\Scripts\python.exe`.
+Branch: `recovery/phase5-consolidation-20261112`; source recovery commit `db1b118`;
+baseline `a47f49d1aa31ea2a3acfb5364f16ff4314278ed6`. These task-authorized root,
+runtime and current-model exceptions are bounded to recovery; permanent policy is unchanged.
+The historical sections below are preserved evidence, not current acceptance decisions.
+
+- **CODE / UNIT:** D-13 reconstructed module and independent Greek oracles; recovered
+  scorer audit payload/parity; reference-only loader, forward pagination, continuity
+  refusal, capture tooling and regressions. Original source patches were reused where
+  recovered. D-13 source and its original 21-test identity list were not recovered;
+  reconstructed code and 20 cases do not establish source identity or real-data acceptance.
+- **Tests:** user-verified checkpoint: **570 passed / 8 warnings / 6 subtests /
+  0 failures / 0 errors / 34.25 s**. Agent collection confirms 570 identities.
+  Baseline 512 retained + D-13 20 + parity 6 + continuity 13 + reference integration 19.
+  All recovered patch test functions exist; baseline symbols/decorators are retained.
+  Historical 571 remains **NOT_IDENTITY_EQUIVALENT**, with one unnamed D-13 case unresolved.
+  Exact IDs: `data/reports/recovery_test_identity_20261112.json`.
+- **Path maintenance:** `V33_RUNTIME_TMP` now configures recovered reference-test and
+  capture-worker scratch storage (default `<project>/tmp`). Absolute resolved paths must
+  stay inside the existing project/resource roots. Capture destination guard is unchanged.
+  Focused agent run: **173 passed / 6 subtests / 0 failed**, 15.95 s; Ruff F and
+  `git diff --check` PASS. Optional full post-change run stalled after approximately
+  139 cases and was stopped: **INTERRUPTED / INCOMPLETE**, no full-suite PASS claimed.
+  Details and staged security PASS (seven expected paths, no credential-pattern findings)
+  are recorded in `docs/RECOVERY_FINAL_HANDOFF_20261112.md`.
+- **Phase 5: BLOCKED / INSUFFICIENT_DATA.** Recovered evidence reports four events
+  ahead of receipt by at most **26 ms**, Deribit chain venue-event timestamps missing,
+  and incomplete concurrent OI/funding acceptance. Missing historical receipt times must
+  never be reconstructed as known availability. No real-market revalidation this task.
+- **Safety:** D-14 reference separation and D-16 `all_five_valid` preserved and exercised.
+  Binance/Bybit global reference, Deribit options reference, Delta India execution trigger;
+  PAPER/read-only only. No source backup writes, live orders, push or merge.
+- **Other phases:** prior Phase 0–4 evidence retained with its documented limitations;
+  Phase 6 institutional decision path remains unverified (D-01…D-12), Phase 7 blocked,
+  Phase 8–9 activation NOT RUN. No promotion follows from regression results.
+- **Git:** small follow-up local commit on the existing recovery branch; only explicit
+  reviewed paths staged. Existing untracked `backtesting/data/` excluded and preserved.
+  GitHub push requires user approval of the final diff/security review; no force-push.
+- **Next exact task:** establish a documented clock/freshness contract without shifting
+  raw timestamps, verify Deribit event-vs-response timestamp semantics and IV units, then
+  validate concurrent venue-consistent OI/funding and PIT overlap before longer Phase 5 PAPER
+  acceptance. No Phase 6/7 work is authorized by this handoff.
+
+Tool usage, provenance, security checks, source limits and exact commands:
+`docs/RECOVERY_FINAL_HANDOFF_20261112.md`.
+
 **Project:** `E:\V33_Complete_Download\V 3.3`
 **Runtime:** `D:\Crypto_Algo_Resources\venvs\v33\Scripts\python.exe` (Python 3.12.10)
 **Updated:** 2026-11-11 (maintenance: permanent rules wired, full tool inventory, checkpoint BLOCKED)

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT/'tools'))
 
-from replay.reference_trades import RESOURCE, checked_path
+from replay.reference_trades import RESOURCE, checked_path, runtime_tmp_dir
 from storage.phase2.lake import Lake, RawWriter, NormalizedWriter, load_config
 from storage.phase2 import sources
 from storage.phase2.reference_pagination import checked_page, ContinuityError
@@ -272,13 +272,14 @@ def run_capture(root: Path, seconds: int):
     root=checked_path(root)
     if not root.is_relative_to(RESOURCE.resolve()) or not 10<=seconds<=900:
         raise ValueError('capture must use a NEW D: directory and 10..900 seconds')
+    scratch=runtime_tmp_dir()
     root.mkdir(parents=True,exist_ok=False)
     jobs=[]; handles=[]; deadline=time.monotonic()+seconds+120
     try:
         for kind in ('live','l2','reference'):
             log=(root/f'{kind}.log').open('w',encoding='utf-8'); handles.append(log)
             env=dict(os.environ,V32_EXECUTION_MODE='PAPER',V32_LIVE_CONFIRM='',PYTHONDONTWRITEBYTECODE='1',
-                     TEMP=str(RESOURCE/'tmp'),TMP=str(RESOURCE/'tmp'),PYTHONIOENCODING='utf-8')
+                     TEMP=str(scratch),TMP=str(scratch),V33_RUNTIME_TMP=str(scratch),PYTHONIOENCODING='utf-8')
             process=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'--worker',kind,
                      '--root',str(root/kind),'--seconds',str(seconds)],stdout=log,stderr=subprocess.STDOUT,
                      env=env,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))

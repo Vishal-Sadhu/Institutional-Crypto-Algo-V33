@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -38,6 +39,21 @@ def checked_path(path: Path) -> Path:
     if not any(resolved.is_relative_to(r.resolve()) for r in (PROJECT, RESOURCE)):
         raise ValueError(f'outside authorized roots: {path}')
     return resolved
+
+
+def runtime_tmp_dir() -> Path:
+    """Resolve V33_RUNTIME_TMP inside existing roots; never use OS/C: fallback.
+
+    Only scratch storage is configurable. Capture destination and market-data
+    provenance guards retain their independent, stricter checks.
+    """
+    configured = os.environ.get('V33_RUNTIME_TMP')
+    path = Path(configured) if configured is not None else PROJECT / 'tmp'
+    if not path.is_absolute():
+        raise ValueError('V33_RUNTIME_TMP must be an absolute authorized path')
+    path = checked_path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def discover(roots: Iterable[Path] | None = None) -> list[Path]:

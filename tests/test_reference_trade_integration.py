@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from hypothesis import given, settings, strategies as st
 
-from replay.reference_trades import map_file, select_reference_trades, checked_path, coherent_reference_context
+from replay.reference_trades import map_file, select_reference_trades, checked_path, coherent_reference_context, runtime_tmp_dir
 from replay.events import CanonicalEvent
 from features.math_checks import cvd_from_trades
 from tools.phase5_capture import config, run_capture, validate_capture
@@ -14,7 +14,7 @@ from tools.phase5_capture import config, run_capture, validate_capture
 
 @pytest.fixture
 def directory():
-    with tempfile.TemporaryDirectory(dir='D:/Crypto_Algo_Resources/tmp',prefix='unit_reference_') as path:
+    with tempfile.TemporaryDirectory(dir=runtime_tmp_dir(),prefix='unit_reference_') as path:
         yield Path(path)
 
 
@@ -83,7 +83,7 @@ def test_future_receipt_contract_rejected(directory):
 @given(st.integers(min_value=0,max_value=20000))
 @settings(deadline=None)  # File I/O property, not a filesystem latency benchmark.
 def test_never_use_tape_before_actual_receipt(lag):
-    with tempfile.TemporaryDirectory(dir='D:/Crypto_Algo_Resources/tmp',prefix='unit_pit_') as name:
+    with tempfile.TemporaryDirectory(dir=runtime_tmp_dir(),prefix='unit_pit_') as name:
         root=Path(name); write(root,event=1000,receive=1001+lag)
         events,_=select_reference_trades(start_ms=1000,end_ms=1000,roots=[root])
         assert events==[]
@@ -131,3 +131,53 @@ def test_fallback_cannot_borrow_primary_oi_or_funding():
           for v in ('binance','bybit') for kind in ('FUNDING','OPEN_INTEREST')]
     assert {e.venue for e in coherent_reference_context(rows,'bybit')}=={'bybit'}
     assert coherent_reference_context(rows,None)==rows
+
+
+def test_runtime_tmp_default_stays_in_project(monkeypatch):
+    from replay.reference_trades import PROJECT
+    monkeypatch.delenv('V33_RUNTIME_TMP', raising=False)
+    assert runtime_tmp_dir() == (PROJECT/'tmp').resolve()
+
+
+def test_runtime_tmp_override_and_invalid_paths(directory, monkeypatch):
+    scratch=directory/'scratch'
+    monkeypatch.setenv('V33_RUNTIME_TMP', str(scratch))
+    assert runtime_tmp_dir() == scratch.resolve() and scratch.is_dir()
+    for invalid in ('relative/tmp', str(directory.anchor), ''):
+        monkeypatch.setenv('V33_RUNTIME_TMP', invalid)
+        with pytest.raises(ValueError):
+            runtime_tmp_dir()
+
+
+def test_capture_workers_inherit_scratch_and_paper_guards(directory, monkeypatch):
+    import tools.phase5_capture as capture
+    scratch=directory/'scratch'
+    monkeypatch.setenv('V33_RUNTIME_TMP', str(scratch))
+    # UNIT_TEST_ONLY: no collectors or network run. Resource guard remains active
+    # with a bounded fixture root, and worker environment is observed at Popen.
+    monkeypatch.setattr(capture, 'RESOURCE', directory)
+    observed=[]
+    class Process:
+        returncode=0
+        def poll(self): return 0
+        def wait(self, timeout): return 0
+    def popen(args, **kwargs):
+        observed.append(kwargs['env'])
+        return Process()
+    monkeypatch.setattr(capture.subprocess, 'Popen', popen)
+    monkeypatch.setattr(capture, 'validate_capture', lambda root: {'phase5_acceptance':'BLOCKED'})
+    capture.run_capture(directory/'new_capture', 10)
+    assert len(observed)==3
+    for env in observed:
+        assert env['TEMP']==env['TMP']==env['V33_RUNTIME_TMP']==str(scratch.resolve())
+        assert env['V32_EXECUTION_MODE']=='PAPER' and env['V32_LIVE_CONFIRM']==''
+
+
+def test_invalid_scratch_refuses_capture_before_creation(directory, monkeypatch):
+    import tools.phase5_capture as capture
+    monkeypatch.setattr(capture, 'RESOURCE', directory)
+    monkeypatch.setenv('V33_RUNTIME_TMP', 'relative/tmp')
+    root=directory/'must_not_exist'
+    with pytest.raises(ValueError):
+        capture.run_capture(root, 10)
+    assert not root.exists()
