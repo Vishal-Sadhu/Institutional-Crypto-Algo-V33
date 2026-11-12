@@ -17,7 +17,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
-import gzip
 import io
 import json
 import logging
@@ -30,11 +29,11 @@ import urllib.error
 import urllib.request
 import zipfile
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -93,11 +92,11 @@ class Fetch:
 
 
 class ClockState:
-    """Tracks venue-server clock offset because local wall clocks can be wrong.
+    """Tracks diagnostic offsets without altering raw local timestamps.
 
     A multi-venue UTC reference, when available, takes precedence over per-request
-    ``Date`` samples. Delta's ``Date`` header was measured jittering by seconds in
-    P2-16, so it is kept for diagnostics only once a reference is seeded.
+    ``Date`` samples in diagnostic summaries. Neither estimate is applied to
+    capture/decision clocks; derived alignment requires its separate contract.
     """
 
     def __init__(self) -> None:
@@ -126,21 +125,18 @@ class ClockState:
         return offset
 
     def now_ms(self) -> int:
-        with self._lock:
-            if self.reference is not None:
-                offset = int(self.reference.get("offset_ms", 0))
-            elif self.offsets:
-                offset = sorted(self.offsets)[len(self.offsets) // 2]
-            else:
-                offset = 0
-        return utc_now_ms() + offset
+        # Raw local clock only. Estimates belong in derived alignment columns,
+        # never in capture/decision timestamps or immutable envelope times.
+        return utc_now_ms()
 
     def summary(self) -> Dict[str, Any]:
         with self._lock:
             values = list(self.offsets)
             reference = dict(self.reference) if self.reference is not None else None
         out: Dict[str, Any] = {
-            "active_source": "multi_venue_reference" if reference else ("http_date_samples" if values else "local_clock"),
+            "active_source": "raw_local_clock",
+            "diagnostic_source": "multi_venue_reference" if reference else ("http_date_samples" if values else "local_clock"),
+            "clock_offset_applied_ms": 0,
             "reference": reference,
             "date_samples": len(values),
         }
@@ -212,7 +208,7 @@ class HttpClient:
                     server_date = resp.headers.get("Date", "")
                     status = int(resp.status)
                 offset = self.clock.calibrate(server_date, before, after)
-                receive = after + offset if offset is not None else after
+                receive = after
                 payload = json.loads(body.decode("utf-8")) if parse_json else None
                 return Fetch(
                     url=url,
@@ -241,8 +237,11 @@ def _stamp_local(rows: Iterable[Dict[str, Any]], fetch: Fetch) -> List[Dict[str,
     out = []
     for row in rows:
         row["local_timestamp_utc"] = fetch.local_receive_ms
-        row["receive_timestamp_utc"] = fetch.receive_ms
-        row["ingest_timestamp_utc"] = fetch.receive_ms
+        row["receive_timestamp_utc"] = fetch.local_receive_ms
+        row["ingest_timestamp_utc"] = fetch.local_receive_ms
+        row["source_payload_sha256"] = sha256_bytes(json.dumps(
+            fetch.payload, sort_keys=True, separators=(",", ":"), default=str,
+        ).encode("utf-8"))
         out.append(row)
     return out
 
@@ -253,9 +252,38 @@ def _meta(fetch: Fetch) -> Dict[str, Any]:
         "http_status": fetch.status,
         "server_date_utc": fetch.server_date_utc,
         "local_receive_utc": iso_utc(fetch.local_receive_ms),
+        "actual_local_receive_ms": fetch.local_receive_ms,
+        "clock_offset_applied_ms": 0,
         "clock_offset_ms": fetch.clock_offset_ms,
         "duration_ms": fetch.duration_ms,
     }
+
+
+def _link_raw_rows(rows: List[Dict[str, Any]], raw: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Attach only verified payload/actual-receipt identities; never guess lineage."""
+    path = raw.get("jsonl_path")
+    if not path:
+        return rows  # Archive blobs use their separate manifest, not invented JSONL links.
+    identities = set()
+    with Path(path).open(encoding="utf-8") as handle:
+        for line in handle:
+            envelope = json.loads(line)
+            digest = sha256_bytes(json.dumps(envelope.get("payload"), sort_keys=True,
+                separators=(",", ":"), default=str).encode("utf-8"))
+            if digest != envelope.get("payload_sha256"):
+                raise ValueError("raw payload checksum mismatch")
+            meta = envelope.get("meta") or {}
+            actual = meta.get("actual_local_receive_ms")
+            if (isinstance(actual, int) and not isinstance(actual, bool)
+                    and iso_utc(actual) == envelope.get("fetched_at_utc")):
+                identities.add((digest, actual))
+    for row in rows:
+        if (row.get("source_payload_sha256"), row.get("receive_timestamp_utc")) in identities:
+            row["source_file"] = str(Path(path).resolve())
+        else:
+            row["data_quality_flags"] = sorted(set(row.get("data_quality_flags") or []) |
+                                               {"MISSING_RAW_PROVENANCE"})
+    return rows
 
 
 def _bar_coverage(
@@ -389,7 +417,8 @@ class Pipeline:
             self._record_error(dataset_id, "normalize", RuntimeError("no rows produced"))
             return None
         try:
-            annotated, report = validate_rows(rows, spec)
+            linked = _link_raw_rows(rows, raw or {})
+            annotated, report = validate_rows(linked, spec)
             normalized = NormalizedWriter(self.lake).write(annotated, venue=venue, dataset=dataset)
             record = build_record(
                 dataset_id=dataset_id,
@@ -557,7 +586,7 @@ class Pipeline:
         deribit_meta = self._deribit_instruments()
 
         # Warm the clock and capture the first reference prices for ATM selection.
-        warm = self.http.fetch(f"{DERIBIT}/public/ticker?instrument_name="
+        self.http.fetch(f"{DERIBIT}/public/ticker?instrument_name="
                                f"{self.assets['BTC']['deribit_perp']}")
 
         writers = {
@@ -732,6 +761,7 @@ class Pipeline:
             rows=rows["delta_ticker"],
             spec=DatasetSpec(
                 "delta_ticker_live", require_price=True, require_bid_ask=True,
+                check_event_regression=True,
                 max_event_lag_ms=10_000, max_future_skew_ms=10_000,
                 duplicate_keys=("source_venue", "symbol", "event_timestamp_utc"),
                 expected_interval_ms=int(float(self.cfg["coverage"]["ticker_interval_s"]) * 1000),
@@ -975,7 +1005,7 @@ class Pipeline:
         w = RawWriter(self.lake, "delta", "perp_products", run_id=self.run_id)
         w.append_json(prods.payload, endpoint="/v2/products?contract_types=perpetual_futures",
                       fetched_at_ms=prods.receive_ms, meta=_meta(prods))
-        opt_prods = self._delta_products(dataset_id="delta_option_products")
+        self._delta_products(dataset_id="delta_option_products")
         perp_rows = _stamp_local(sources.normalize_delta_products(prods.payload, receive_ts=prods.receive_ms), prods)
         raw_perps = w.finalize()
         self._write_dataset(
@@ -1581,19 +1611,28 @@ class Pipeline:
             left = left_tbl.select([c for c in cols if c in left_tbl.column_names])
             right_cols = ["underlying", right_time, "event_timestamp_utc", "mark_price", "price",
                           "bid_price", "ask_price", "bid_size", "ask_size", "open_interest",
-                          "funding_rate", "implied_volatility"]
+                          "funding_rate", "implied_volatility", "data_status"]
             right = right_tbl.select([c for c in right_cols if c in right_tbl.column_names])
             try:
                 joined = asof_join(left, right, left_time=left_time, right_time=right_time,
-                                   keys=("underlying",), max_age_ms=max_age_ms)
+                                   keys=("underlying",), max_age_ms=max_age_ms,
+                                   event_time_required=True)
                 summary = join_summary(joined)
                 leakage = summary.get("leakage_rows", 0)
                 if leakage:
                     assert_no_leakage(joined)
                 target = join_dir / f"{name}.parquet"
                 pq.write_table(joined, target, compression="zstd")
+                complete_inputs = all(
+                    row.get("event_timestamp_utc") is not None
+                    and row.get("source_file") and row.get("source_payload_sha256")
+                    and row.get("data_status") in ("REAL", "PROXY")
+                    for tbl in (left_tbl, right_tbl) for row in tbl.to_pylist()
+                )
+                all_joined = summary["rows"] > 0 and summary["status_counts"].get("JOINED", 0) == summary["rows"]
                 out[name] = {
-                    "status": "OK" if not leakage else "LEAKAGE",
+                    "status": "JOINED_BOUNDED" if all_joined and complete_inputs else "INSUFFICIENT_DATA",
+                    "input_provenance_fields_complete": bool(complete_inputs),
                     "left": left_id, "right": right_id,
                     "summary": summary,
                     "parquet": str(target),

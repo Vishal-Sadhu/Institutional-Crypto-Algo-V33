@@ -29,6 +29,14 @@ OPTION_IDENTITY_FIELDS = (
     "settlement_currency",
 )
 
+OPTION_IDENTITY_CRITICAL_FLAGS = (
+    "INSTRUMENT_SPEC_MISSING",
+    "INSTRUMENT_SPEC_NOT_YET_AVAILABLE",
+    "OPTION_IDENTITY_INCOMPLETE",
+    "OPTION_IDENTITY_CONFLICT",
+    "OPTION_EXPIRED_AT_OBSERVATION",
+)
+
 
 def _q(name: str) -> str:
     return '"' + str(name).replace('"', '""') + '"'
@@ -48,9 +56,13 @@ def asof_join(
     keys: Sequence[str] = (),
     max_age_ms: int,
     right_event_time: Optional[str] = "event_timestamp_utc",
+    event_time_required: bool = False,
+    freshness_event_time: Optional[str] = None,
 ) -> pa.Table:
     if max_age_ms < 0:
         raise ValueError("max_age_ms must be non-negative")
+    if event_time_required and right_event_time is None:
+        raise ValueError("required event time cannot be disabled")
     left_names = set(left.column_names)
     right_names = set(right.column_names)
     for name in (left_time, *keys):
@@ -61,6 +73,9 @@ def asof_join(
             raise KeyError(f"right table missing column: {name}")
     if right_event_time and right_event_time not in right_names:
         raise KeyError(f"right table missing column: {right_event_time}")
+    freshness_col = freshness_event_time or right_event_time
+    if freshness_col and freshness_col not in right_names:
+        raise KeyError(f"right table missing column: {freshness_col}")
 
     projections = ["l.*"]
     taken = set(left.column_names) | {"right_age_ms", "join_status"}
@@ -80,11 +95,27 @@ def asof_join(
         if right_event_time
         else ""
     )
+    event_missing = (
+        f"WHEN r.{_q(right_event_time)} IS NULL THEN 'MISSING_EVENT_TIME'"
+        if right_event_time and event_time_required else ""
+    )
+    event_stale = (
+        f"WHEN l.{_q(left_time)} - r.{_q(freshness_col)} > {int(max_age_ms)} THEN 'STALE_EVENT'"
+        if freshness_col else ""
+    )
+    quality_check = (
+        "WHEN r.data_status = 'INVALID' THEN 'INVALID_DATA' "
+        "WHEN r.data_status = 'STALE' THEN 'STALE' "
+        if "data_status" in right_names else ""
+    )
     projections.append(
         "CASE "
         f"WHEN r.{_q(right_time)} IS NULL THEN 'MISSING' "
         f"{event_check} "
+        f"{event_missing} "
+        f"{quality_check} "
         f"WHEN l.{_q(left_time)} - r.{_q(right_time)} > {int(max_age_ms)} THEN 'STALE' "
+        f"{event_stale} "
         "ELSE 'JOINED' END AS join_status"
     )
 
@@ -202,12 +233,16 @@ def pit_join(
     left_time: str = "decision_timestamp_utc",
     right_time: str = ALIGNED_RECEIVE,
     right_event_time: Optional[str] = GUARD,
+    event_time_required: bool = True,
 ) -> pa.Table:
     """As-of join that refuses unaligned timestamps.
 
     ``right`` must already carry the persisted alignment columns
     (:func:`align_rows`). The default right-side event check uses the
     conservative guard, so a measured offset can never expose a future event.
+    Freshness uses the aligned event, not the positive guard margin. Missing
+    event times fail closed by default; event_time_required=False is a diagnostic
+    receipt-only mode, never institutional event-time acceptance.
     """
     left_table = left if isinstance(left, pa.Table) else rows_to_generic_table(left)
     right_table = right if isinstance(right, pa.Table) else rows_to_generic_table(right)
@@ -227,6 +262,8 @@ def pit_join(
         keys=keys,
         max_age_ms=max_age_ms,
         right_event_time=right_event_time,
+        event_time_required=event_time_required,
+        freshness_event_time=ALIGNED_EVENT if right_event_time == GUARD else right_event_time,
     )
 
 
@@ -239,36 +276,67 @@ def join_option_instruments(
     """Attach official expiry/strike/multiplier from the venue instrument spec.
 
     Identity is never inferred from a symbol or a price. A missing spec or an
-    incomplete one is flagged and left null.
+    incomplete one is flagged and left null. Only a same-venue spec received at
+    or before the observation's receipt is eligible (latest such spec wins);
+    INVALID specs are ignored. Values that disagree with the spec, or an
+    observation at/after expiry, are flagged and the row is marked INVALID.
     """
-    specs: Dict[str, Dict[str, Any]] = {}
+    specs: Dict[tuple, List[Dict[str, Any]]] = {}
     for instrument in instruments:
         if instrument.get("instrument_type") != "option":
             continue
         if venue and instrument.get("source_venue") != venue:
             continue
-        specs[str(instrument.get("symbol") or "")] = instrument
+        if instrument.get("data_status") == "INVALID":
+            continue
+        key = (str(instrument.get("source_venue") or ""), str(instrument.get("symbol") or ""))
+        specs.setdefault(key, []).append(instrument)
+    for candidates in specs.values():
+        candidates.sort(key=lambda spec: spec.get("receive_timestamp_utc") or 0)
 
     out: List[Dict[str, Any]] = []
     for source in rows:
         row = dict(source)
         flags = list(row.get("data_quality_flags") or [])
-        spec = specs.get(str(row.get("symbol") or ""))
+        candidates = specs.get((str(row.get("source_venue") or ""), str(row.get("symbol") or "")), [])
+        available_at = row.get("receive_timestamp_utc")
+        eligible = [
+            spec for spec in candidates
+            if available_at is not None
+            and spec.get("receive_timestamp_utc") is not None
+            and spec["receive_timestamp_utc"] <= available_at
+        ]
+        spec = eligible[-1] if eligible else None
         if spec is None:
-            if "INSTRUMENT_SPEC_MISSING" not in flags:
-                flags.append("INSTRUMENT_SPEC_MISSING")
+            flags.append("INSTRUMENT_SPEC_NOT_YET_AVAILABLE" if candidates else "INSTRUMENT_SPEC_MISSING")
         else:
+            conflicts = []
             for field in OPTION_IDENTITY_FIELDS:
-                if row.get(field) in (None, "") and spec.get(field) not in (None, ""):
-                    row[field] = spec.get(field)
-            if row.get("contract_multiplier") is not None:
+                official = spec.get(field)
+                if official in (None, ""):
+                    continue
+                if row.get(field) in (None, ""):
+                    row[field] = official
+                elif row.get(field) != official:
+                    conflicts.append(field)
+            if conflicts:
+                flags.append("OPTION_IDENTITY_CONFLICT:" + ",".join(conflicts))
+            if spec.get("contract_multiplier") is not None:
                 row["multiplier_source"] = f"{spec.get('source_venue')}_instrument_spec"
+            row["instrument_spec_receive_timestamp_utc"] = spec.get("receive_timestamp_utc")
+            row["instrument_spec_source_row_id"] = spec.get("source_row_id")
             identity_incomplete = any(
                 row.get(field) is None for field in ("contract_multiplier", "expiry", "strike")
             )
-            if identity_incomplete and "OPTION_IDENTITY_INCOMPLETE" not in flags:
+            if identity_incomplete:
                 flags.append("OPTION_IDENTITY_INCOMPLETE")
+            observed_at = row.get("event_timestamp_utc") or available_at
+            if row.get("expiry") is not None and observed_at is not None and observed_at >= row["expiry"]:
+                flags.append("OPTION_EXPIRED_AT_OBSERVATION")
+        flags = list(dict.fromkeys(flags))
         row["data_quality_flags"] = flags
+        if any(flag.split(":", 1)[0] in OPTION_IDENTITY_CRITICAL_FLAGS for flag in flags):
+            row["data_status"] = "INVALID"
         out.append(coerce_row(row))
     return out
 

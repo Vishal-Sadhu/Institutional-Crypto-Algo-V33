@@ -17,6 +17,7 @@ import json
 import sys
 import time
 from dataclasses import asdict, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Sequence, Tuple
 
@@ -42,9 +43,6 @@ CASE_L2 = Path("D:/Crypto_Algo_Resources/tmp/phase2_p2_15_l2_20261101/normalized
 CASE_LIVE = Path("D:/Crypto_Algo_Resources/tmp/phase2_p2_15_live_20261101/normalized")
 LAKE = Path("D:/Crypto_Algo_Resources/data/phase2/normalized")
 
-# Batch reference feeds are fetched by the pipeline; their venue event time is
-# the observation, not the moment this process could have used it.
-HISTORICAL_REFERENCE_RECEIPT_LAG_MS = 1_000
 REFERENCE_SYMBOL = "BTCUSDT"
 FEATURE_VERSION = "4.0.0"
 SCORER_VERSION = "institutional_scorer.v3"
@@ -72,12 +70,14 @@ def _canonical(
     event_ms: int, receive_ms: int, venue: str, instrument: str, kind: str,
     index: int, prefix: str, payload: Dict[str, Any], stats: Dict[str, int],
 ) -> CanonicalEvent:
-    """Clamp a skew-ahead venue clock to receipt; availability never moves earlier."""
+    """Preserve original clocks or refuse the event; never repair chronology."""
+    if any(isinstance(value, bool) or not isinstance(value, int) or value <= 0
+           for value in (event_ms, receive_ms)):
+        raise ValueError(f"{prefix}:{index}: missing/invalid original event or receipt time")
     event = int(event_ms)
     receive = int(receive_ms)
     if event > receive:
-        stats["clock_skew_normalized"] += 1
-        event = receive
+        raise ValueError(f"{prefix}:{index}: event time exceeds receipt; clocks not repaired")
     return CanonicalEvent(
         event_timestamp=event,
         receive_timestamp=receive,
@@ -92,6 +92,90 @@ def _canonical(
 
 def _float_or_none(value: Any) -> Any:
     return None if value is None else float(value)
+
+
+def _verify_timestamp_provenance(frame: pl.DataFrame, kind: str, path: Path) -> None:
+    """Refuse unverified native reference clocks before constructing replay events.
+
+    Match each normalized observation against a checksummed raw JSONL payload and
+    its actual local response receipt. Only native event fields are admitted;
+    summary creation_timestamp and interval publication estimates are not events.
+    No acceptance flag, modeled lag or timestamp substitution can bypass this.
+    """
+    from replay.reference_trades import checked_path
+
+    def fail(reason):
+        raise ValueError(f"TIMESTAMP_PROVENANCE_REJECTED:{kind}:{path}: {reason}")
+
+    if frame.is_empty():
+        fail('required channel is empty')
+
+    def millis(value):
+        parsed = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+        if parsed.tzinfo is None:
+            raise ValueError('receipt has no timezone')
+        return int(parsed.astimezone(timezone.utc).timestamp() * 1000)
+
+    # Cache identities per immutable raw file, not a full-file scan for each row.
+    cache = {}
+    for row in frame.iter_rows(named=True):
+        event, receive = row.get('event_timestamp_utc'), row.get('receive_timestamp_utc')
+        if any(isinstance(v, bool) or not isinstance(v, int) or v <= 0 for v in (event, receive)):
+            fail('missing/invalid original event or receipt time')
+        if event > receive:
+            fail('event time exceeds receipt; clocks not repaired')
+        venue = 'deribit' if kind == 'OPTION_CHAIN' else 'binance'
+        if row.get('source_venue') != venue:
+            fail('source venue mismatch')
+        source, digest = row.get('source_file'), row.get('source_payload_sha256')
+        if not source or not digest:
+            fail('missing raw source file/payload checksum')
+        raw_path = checked_path(Path(source))
+        if not raw_path.is_file():
+            fail('raw source file unavailable')
+        if raw_path not in cache:
+            identities = set()
+            with raw_path.open(encoding='utf-8') as handle:
+                for line in handle:
+                    record = json.loads(line)
+                    payload = record.get('payload')
+                    checksum = hashlib.sha256(json.dumps(payload, sort_keys=True,
+                        separators=(',', ':'), default=str).encode('utf-8')).hexdigest()
+                    if checksum != record.get('payload_sha256'):
+                        fail('raw payload checksum mismatch')
+                    meta = record.get('meta') or {}
+                    actual = meta.get('actual_local_receive_ms')
+                    if actual is None and meta.get('local_receive_utc'):
+                        actual = millis(meta['local_receive_utc'])
+                    # Fetch time alone may be calibrated/modelled. Demand actual
+                    # receipt metadata and agreement with the raw envelope.
+                    if not isinstance(actual, int) or isinstance(actual, bool):
+                        continue
+                    if actual != millis(record.get('fetched_at_utc')):
+                        continue
+                    endpoint = str(record.get('endpoint', ''))
+                    data = payload.get('result', payload) if isinstance(payload, dict) else payload
+                    items = data if isinstance(data, list) else [data]
+                    for item in items:
+                        if not isinstance(item, dict):
+                            continue
+                        if kind == 'OPTION_CHAIN' and '/public/ticker' in endpoint:
+                            native, symbol, value = item.get('timestamp'), item.get('instrument_name'), item.get('mark_iv')
+                        elif kind == 'OPEN_INTEREST' and ('/openInterest' in endpoint or '/openInterestHist' in endpoint):
+                            native, symbol = item.get('time', item.get('timestamp')), item.get('symbol')
+                            value = item.get('openInterest', item.get('sumOpenInterest'))
+                        elif kind == 'FUNDING' and '/fundingRate' in endpoint:
+                            native, symbol, value = item.get('fundingTime'), item.get('symbol'), item.get('fundingRate')
+                        else:
+                            continue
+                        if isinstance(native, int) and not isinstance(native, bool):
+                            identities.add((checksum, actual, native, symbol, _float_or_none(value)))
+            cache[raw_path] = identities
+        field = {'OPTION_CHAIN':'implied_volatility', 'OPEN_INTEREST':'open_interest',
+                 'FUNDING':'funding_rate'}[kind]
+        identity = (digest, receive, event, row.get('symbol'), _float_or_none(row.get(field)))
+        if identity not in cache[raw_path]:
+            fail('event/receipt/observation not verified against native raw response')
 
 
 def load_events(*, reference_roots=None) -> Tuple[List[CanonicalEvent], Dict[str, Any], List[Path]]:
@@ -155,11 +239,12 @@ def load_events(*, reference_roots=None) -> Tuple[List[CanonicalEvent], Dict[str
     chain_path = _first(str(CASE_LIVE / "deribit/options_chain" / "date=*" / "*.parquet"))
     chain = pl.read_parquet(chain_path).filter(pl.col("underlying") == "BTC")
     chain = chain.sort(["receive_timestamp_utc", "instrument_id"])
+    _verify_timestamp_provenance(chain, 'OPTION_CHAIN', chain_path)
     for index, row in enumerate(chain.iter_rows(named=True)):
         receive = int(row["receive_timestamp_utc"])
         events.append(
             _canonical(
-                receive, receive, "deribit", str(row["instrument_id"]), "OPTION_CHAIN",
+                row["event_timestamp_utc"], receive, "deribit", str(row["instrument_id"]), "OPTION_CHAIN",
                 index, "chain",
                 {
                     "instrument_id": str(row["instrument_id"]),
@@ -178,6 +263,9 @@ def load_events(*, reference_roots=None) -> Tuple[List[CanonicalEvent], Dict[str
                     "implied_volatility_unit": "decimal",
                     "raw_implied_volatility": _float_or_none(row["implied_volatility"]),
                     "raw_implied_volatility_unit": "percent",
+                    "source_file": row["source_file"],
+                    "source_payload_sha256": row["source_payload_sha256"],
+                    "original_source_row_id": row.get("source_row_id"),
                     "open_interest": _float_or_none(row["open_interest"]),
                     "volume": _float_or_none(row["volume"]),
                     "taker_buy_volume": None,
@@ -196,14 +284,18 @@ def load_events(*, reference_roots=None) -> Tuple[List[CanonicalEvent], Dict[str
     oi_path = _first(str(LAKE / "binance/futures_open_interest" / "date=*" / "*.parquet"))
     oi = pl.read_parquet(oi_path).filter(pl.col("symbol") == REFERENCE_SYMBOL)
     oi = oi.sort("event_timestamp_utc")
+    _verify_timestamp_provenance(oi, 'OPEN_INTEREST', oi_path)
     for index, row in enumerate(oi.iter_rows(named=True)):
         event = int(row["event_timestamp_utc"])
         events.append(
             _canonical(
-                event, event + HISTORICAL_REFERENCE_RECEIPT_LAG_MS,
+                event, row["receive_timestamp_utc"],
                 "binance", REFERENCE_SYMBOL, "OPEN_INTEREST", index, "oi",
                 {
                     "open_interest": float(row["open_interest"]),
+                    "source_file": row["source_file"],
+                    "source_payload_sha256": row["source_payload_sha256"],
+                    "original_source_row_id": row.get("source_row_id"),
                     "source_venue": "binance",
                     "proxy_only": True,
                 },
@@ -216,14 +308,18 @@ def load_events(*, reference_roots=None) -> Tuple[List[CanonicalEvent], Dict[str
     funding_path = _first(str(LAKE / "binance/futures_funding" / "date=*" / "*.parquet"))
     funding = pl.read_parquet(funding_path).filter(pl.col("symbol") == REFERENCE_SYMBOL)
     funding = funding.sort("event_timestamp_utc")
+    _verify_timestamp_provenance(funding, 'FUNDING', funding_path)
     for index, row in enumerate(funding.iter_rows(named=True)):
         event = int(row["event_timestamp_utc"])
         events.append(
             _canonical(
-                event, event + HISTORICAL_REFERENCE_RECEIPT_LAG_MS,
+                event, row["receive_timestamp_utc"],
                 "binance", REFERENCE_SYMBOL, "FUNDING", index, "funding",
                 {
                     "funding_rate": float(row["funding_rate"]),
+                    "source_file": row["source_file"],
+                    "source_payload_sha256": row["source_payload_sha256"],
+                    "original_source_row_id": row.get("source_row_id"),
                     "source_venue": "binance",
                     "proxy_only": True,
                 },
@@ -257,8 +353,7 @@ def load_events(*, reference_roots=None) -> Tuple[List[CanonicalEvent], Dict[str
     stats["last_receive_ms"] = max(e.receive_timestamp for e in events)
     stats["market_start_ms"] = min(e.receive_timestamp for e in market)
     stats["market_end_ms"] = max(e.receive_timestamp for e in market)
-    stats["reference_receipt_lag_ms"] = HISTORICAL_REFERENCE_RECEIPT_LAG_MS
-    stats["reference_receipt_model"] = "HISTORICAL_REFERENCE_RECEIPT_LAG_MS"
+    stats["reference_receipt_model"] = "RAW_RESPONSE_VERIFIED; NO_TIMESTAMP_REPAIR"
     return events, stats, files
 
 
@@ -548,8 +643,7 @@ def _append_evidence(
         f"  capture_window_ms: {stats['market_start_ms']} .. {stats['market_end_ms']}"
     )
     lines.append(
-        f"  reference_receipt: event+{stats['reference_receipt_lag_ms']}ms "
-        f"({stats['reference_receipt_model']})"
+        f"  reference_receipt: {stats['reference_receipt_model']}"
     )
     lines.append(f"  config_hash: {config_hash}")
     lines.append(f"  dataset_checksum: {dataset_checksum}")
@@ -597,8 +691,8 @@ def _append_evidence(
     lines.append("  - Deribit chain snapshot in this capture carries IV and OI but no greeks;")
     lines.append("    options_flow therefore runs on the OI-delta proxy with zero delta mass (neutral 50).")
     lines.append("  - Delta index_price is absent; basis adjustment is identity (index_delta=index_deribit=1.0).")
-    lines.append("  - Batch OI/funding availability is event+1s; declared as HISTORICAL_REFERENCE_RECEIPT_LAG_MS.")
-    lines.append("  - Quote-clock skew is clamped to receipt; availability never moves earlier.")
+    lines.append("  - Options/OI/funding require raw-response-verified original event and receipt times.")
+    lines.append("  - Missing clocks or future events are rejected; no modeled lag, substitution or clamp.")
     lines.append("")
     path.write_text(path.read_text(encoding="utf-8") + "\n".join(lines) + "\n", encoding="utf-8")
 

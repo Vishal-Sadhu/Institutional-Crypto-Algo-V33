@@ -1,5 +1,141 @@
 # NEXT SESSION
 
+**2026-11-12 Checkpoint 1 ? Full-Repo Regression Triage & Baseline Fixes (TASK 1 COMPLETE):**
+- **Tool verification (`D:\V33_Runtime\venv\Scripts\python.exe`):**
+  - `Codebase-Memory MCP`, `Context7 MCP`, `Hyperresearch / gptr-mcp`, `Caveman / cavecrew-reviewer`, `Agency-Agents`, `Architecture Visualization`: `NOT AVAILABLE` in this Codex session (`list_mcp_resources` / `list_mcp_resource_templates` empty; CLIs absent on PATH). Used verified repo handoff files, `graft/INDEX.md` + `rg`/AST call-site tracing, local package docs/source, ECC/Karpathy minimal-diff rules (`FILES_ONLY`), and structured local review. `CodeRabbit`: `PRESENT ONLY` (external upload not invoked). `Ruflo`: `EXCLUDED`.
+  - Quant/runtime tools: `DuckDB 1.5.6`, `Polars 2.1.0`, `PyArrow 25.0.1`, `Pandera 0.34.1`, `BLAKE3 1.0.11`, `SHA-256`, `pytest 9.1.1`, `Ruff`, `mypy`, `Hypothesis 6.170.14`, `HftBacktest 2.4.4`, `NautilusTrader 1.231.0`, `statsmodels 0.15.0`, `SciPy 1.18.1`, `scikit-learn 1.9.1`, `hmmlearn 0.3.3`, `ruptures 1.1.10`, `River 0.26.1` (`INTEGRATED` / `TESTED`); `DVC 3.67.1` (`PRESENT ONLY`, Python import works, CLI not on PATH); Phase 7 gated packages (`LightGBM 4.7.0`, `MLflow 3.17.2`, `Optuna 5.0.0`, `SHAP 0.54.1`, `MAPIE 1.6.0`) `PRESENT ONLY` / gated.
+- **Full-suite failure triage (new vs pre-existing):**
+  - **New regressions from Phase 2 / Phase 4 changes:** **0** (`tests/` passed `632 passed, 0 failed` in 53.62s; `reference_phase11_gpt56/` passed `20 passed, 0 failed`).
+  - **Pre-existing baseline issues exposed by bare `python -m pytest`:**
+    1. Collection `import file mismatch` because root lacked `pytest.ini` and recursed into archived `recovery_checkpoints/codex_phase5_score_20261110/tests/test_phase5_parity.py`. Fixed by adding `pytest.ini` (`testpaths = tests storage/tests reference_phase11_gpt56`, `norecursedirs = recovery_checkpoints backup_task1 tmp tmp_* ...`).
+    2. Windows lock no-op/handle leak in `storage/shard_writer.py::WriterLease` causing `storage/tests/test_microbatch.py::MicrobatchTests::test_writer_lease_rejects_second_process_owner` (`1 failed, 1 teardown WinError 32`): `WriterLease` previously caught `ImportError` on `fcntl` and passed silently on Windows. Fixed by adding `msvcrt.locking` (`LK_NBLCK` / `LK_UNLCK` on byte 0) and closing `_fh` on lock contention?strengthening single-writer safety on Windows without touching locked Phase 2/4/5 gates.
+- **Post-fix full verification:** `D:\V33_Runtime\venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --basetemp D:\V33_Algo_Final\tmp_codex_20261112\pt_all` -> **668 passed, 0 failed, 8 warnings, 6 subtests passed in 40.32s**. `ruff check --no-cache --select F,E9,W` on all modified/new files: **PASS (0 errors)**; repo-wide `E9,F63,F7,F82`: **PASS (0 errors)** (legacy untouched modules still carry 132 historical `F401/F841/F541` warnings and 5,198 all-rule style notices; not mass-reformatted).
+- **Immediate next step (TASK 2):** Query cataloged `E:` (strictly read-only) and `D:` archives for overlapping 3-pillar PIT windows with genuine `event_timestamp_utc` + observed `receive_timestamp_utc`, codify Pandera contracts for Delta liquidations / execution ack-fill-reject / contract multiplier & mark-IV + `proxy_only=true` / `live_signal_allowed=false` enforcement on `D:`, and write `data/reports/data_gap_summary.csv` and `data/manifests/source_manifest.json` (SHA-256 + BLAKE3).
+
+**2026-11-12 Phase2 continuation (post-interruption) - VC11 option identity PIT join:**
+Interrupted-session tree preserved; prior 237-test regression re-verified PASS (14.55s). Root cause of
+the apparent stall: project `tmp/` is no longer writable by this sandbox identity (ACL from an earlier
+session); use `TEMP/TMP/V33_TEST_TMP/V33_RUNTIME_TMP/HYPOTHESIS_STORAGE_DIRECTORY=D:\V33_Algo_Final\tmp_codex_20261112`
+plus `--basetemp D:\V33_Algo_Final\tmp_codex_20261112\pt`; Ruff needs `--no-cache`.
+Fix: `storage/phase2/pit.py::join_option_instruments` now joins only same-venue, non-INVALID specs
+received at/before the observation receipt (latest eligible wins), records spec receipt/row id, flags
+`INSTRUMENT_SPEC_NOT_YET_AVAILABLE`, `OPTION_IDENTITY_CONFLICT:<fields>` (no overwrite),
+`OPTION_EXPIRED_AT_OBSERVATION`, and marks missing/incomplete/conflict/expired rows `INVALID`
+(previously flag-only, last spec by symbol regardless of venue/time). New
+`tests/test_phase2_option_identity.py`: 3 UNIT_TEST_ONLY + 1 saved REAL test (3 Deribit
+BTC-13NOV26-84000-P tickers from `tmp/live_freshness_20261112/run2` joined to stored REAL spec
+`E:\Crypto_Algo_Resources\data\phase2\normalized\deribit\instruments_options\date=2026-11-01\part-533e2a46ec61f386-1738rows.parquet`,
+SHA-256 356f290d...090c = manifest; multiplier 1.0/strike 84000/put/BTC settle). Stored spec rows lack
+row-level raw source_file (manifest-level lineage only). Relevant regression **241 passed, 0 failed,
+14.14s**; Ruff F/W PASS. VC11 now PASS bounded for Deribit options identity only; Delta option
+multiplier/mark-IV unit and full instrument-mapping acceptance remain PARTIAL. Phase2 PARTIAL,
+Phase5 BLOCKED. No capture/install/orders/commit/push. Next: unchanged evidence dependencies
+(verifiable event/receipt/publication lineage, timestamp-capable options chain, J2/J9 real data).
+
+**2026-11-12 Phase2 implementation verified / acceptance still PARTIAL:**
+`docs/PHASE2_IMPLEMENTATION_20261112.md`, newest `AI_HANDOFF_MASTER.md` checkpoint.
+Final relevant regression **237 passed,0 failed,14.71s**; Ruff F/whitespace PASS.
+Production fixes: raw receipts/decision clock (no implicit Date offset), verified JSONL
+lineage, Delta regression quarantine, no liquidation receipt/envelope-as-event fallback,
+PIT event age/missing-time/status gates, honest join-report status, receipt-ordered valid
+L2 bootstrap/gap resets, required OI/funding/liquidation values (observed zero retained).
+Saved REAL Delta3/Deribit perp3 integration and200row storage benchmark evidence in
+`data/reports/phase2_{timestamp_integration,storage_benchmark}_20261112.json`.
+Native Delta timestamp regresses1826ms; upstream/cache cause unresolved; row refused.
+No raw timestamp repair, full suite, capture/download/install/orders/commit/push.
+Earlier Phase4/IV/risk corrections and all existing work preserved. Phase5 BLOCKED.
+**Next exact dependency:** verifiable original event/receipt/publication evidence and
+timestamp-capable Deribit options input, then sustained mandatory PIT joins. J2 execution
+and J9 liquidation real evidence unavailable; full instrument/clock acceptance incomplete.
+Do not repeat ticker forensics, inventories or cosmetic571 test-count reconciliation.
+Any additional acquisition/provider access needs a bounded scope; don't invent old clocks.
+
+**Active Phase2 corrections2026-11-12:** implementation now authorized. Initial focused
+timestamp-safety13 passed2.27s (includes saved REAL Delta capture). Regression quarantine,
+liquidation missing-time preservation and PIT event-age/status checks implemented;
+Phase2 integration running, not yet accepted. See AI_HANDOFF_MASTER newest checkpoint.
+Old handoff-only/one-task restrictions below are historical. Phase2 PARTIAL/Phase5 BLOCKED.
+
+**2026-11-12 provider-independent handoff COMPLETE:** read `docs/AI_HANDOFF_MASTER.md`
+first alongside permanent rules. Verified branch `recovery/phase5-consolidation-20261112`,
+HEAD `0e51568c21ba0c89164aa1b9c268ee1aab305f0c`; local origin tracking ref matches,
+remote not fetched. Index empty; existing Phase4 loader/tests/reports/data remain uncommitted.
+Handoff reconciles historical phase/test/tool claims, preserves uncertainties and gives
+read-only resume commands. No tests/development/install/capture/commit/push this task.
+Refresh handoff + NEXT_SESSION + progress after every meaningful task; save partial state
+early, stop on exhaustion without model switching. No reliable credit warning exposed.
+**Exact next task remains:** offline saved Delta REST ticker timestamp-regression forensics,
+raw file/line-linked request/event/receipt table and evidence-backed or unresolved cause;
+no clock replacement or new capture. See handoff acceptance criteria. Phase5 BLOCKED.
+
+**2026-11-12 combined recursive resources/tool inventory — COMPLETE WITH LIMITS:**
+`docs/V33_EXISTING_DATA_REUSE_MAP.md` and `docs/V33_FINAL_TOOL_INVENTORY.md`.
+E: read-only recursive metadata: 110,896 files / 64 groups; six inaccessible test/cache
+directories explicitly listed. Reused 447 bounded profiles across 17 venue/channel pairs;
+341 symbol/channel groups, historical ranges and missing/future flags documented. Recovery
+root303 files; current project CSV43,204 candle rows has no receipt clocks. Old CSV source
+folder no longer exists; historical profiles are not claims of currently available files.
+Current runtime51 package probes; developer MCPs unexposed in this Codex session. Old
+Qoder connectivity does not transfer. E: ECC/CodeRabbit files survive; old D: tools/data
+paths and MLflow artifact URIs are stale. No installation/reconnection or source/test change.
+Ruflo excluded. All earlier uncommitted corrections/evidence preserved; no Git mutations.
+**Phase5 BLOCKED / INSUFFICIENT_DATA.** No new real-market acceptance or repeated regression.
+
+**ONE next bounded task (only when requested):** offline Delta REST ticker timestamp-
+regression forensics using saved `tmp/live_freshness_20261112/run2` payloads and
+`data/reports/live_freshness_20261112.json`. Tabulate each request/receipt/native timestamp,
+symbol/product/endpoint/response sequence with raw file/line provenance; distinguish caching,
+update semantics and unresolved causes. Compare L2/trades only under their own contracts.
+Use current Python stdlib/Polars; preserve raw clocks and fail-closed disposition. No capture,
+install, full tests or timestamp-policy change. Acceptance is a reproducible explanation or
+explicit unresolved limitation, not Phase5 PASS. Do not redo four-row/IV/completed audits.
+
+**2026-11-12 bounded LIVE read-only diagnostic COMPLETE / PARTIAL freshness:**
+`docs/LIVE_FRESHNESS_DIAGNOSTIC_20261112.md`; compact evidence
+`data/reports/live_freshness_20261112.json`; raw run `tmp/live_freshness_20261112/run2`.
+UTC 12:21:36.479–12:21:52.234 (15.765 s). Existing public tape/L2 clients and normalizers
+reused with RAW local receipt, no correction/clamp. Network-denied run1 preserved; approved
+retry collected all three venues. Binance 2,499 trades/11 checked pages, newest age146–555ms;
+Delta L2 56 rows age79–536ms, 0 reconnect/gap/checksum errors; Deribit ticker ages165–1805ms.
+No 30-minute current-feed delay observed in this short sample. Funding age~4h21m is latest
+settlement age (HTTP~390ms), not transport delay. Delta REST ticker age2.819–7.195s and one
+timestamp regression remain; Deribit summary898/898 missing event time. Clock offsets and
+wide conditional uncertainty intervals saved, none applied. **Phase 5 BLOCKED**.
+Evidence integrity19/19 PASS. Production source/IV/raw-clock safety and uncommitted tests
+hash-verified unchanged; no full tests, installs, private keys/orders, commit or push.
+Next bounded task only if requested: Delta REST snapshot regression analysis from saved
+raw data or clock/event-time acceptance contract; no automatic longer capture.
+
+**2026-11-12 old ~30-minute lag investigation (no code change):**
+`docs/OLD_30_MINUTE_LAG_INVESTIGATION_20261112.md` documents a concrete Deribit option
+trade `459035924`: event 08:15:37.959Z, actual raw fetch 08:45:37.575Z on 2026-11-01.
+Archived P2-16 collector intentionally fetched a six-hour window; HTTP RTT was 840 ms.
+This is historical retrieval age, not proof of a 30-minute live transport delay. Literal
+30-minute report entries describe capture duration. A distinct recalled live incident
+could not be uniquely identified; current live latency NOT VERIFIED (no capture).
+Existing archive/live freshness + ticker/tape separation tests: **6 passed, 2.99 s**.
+Exact stored row stays STALE in live mode; archive mode retains age without stale flag;
+timestamps preserved. No new correction justified, no TTL relaxation. All prior
+uncommitted loader/IV/timestamp tests unchanged (hash checked), no staging/commit/push.
+**Phase 5 BLOCKED.** Further delay work needs a dated incident with exchange/instrument
+and actual event/receipt/decision clocks; do not retime archive records or repeat inventory.
+
+**2026-11-12 Phase 4 RAW TIMESTAMP SAFETY:**
+`docs/PHASE4_RAW_TIMESTAMP_SAFETY_20261112.md` records removed clamp, options receipt-as-
+event and OI/funding event+1000 receipts. `tools/phase4_run.py` now refuses missing/future
+clocks and independently checks linked raw JSONL payload hash, actual receipt metadata,
+native event field, symbol and observation before constructing options/OI/funding events.
+Original times/lineage preserved; no raw repair or root widening. Failures abort admission.
+Offline real checks: 8,760 chain rows lack event times; stored OI/funding samples lack raw
+file/checksum links. All REJECTED, no real replay run. **Phase 5 remains BLOCKED**.
+Focused timestamp/IV/D-13/replay/D-14/D-16/safety/parity: **191 passed, 6 subtests,
+12.40 s**; Ruff F/whitespace PASS. Full suite NOT RUN by instruction. Deribit IV conversion,
+D-13 math and all risk gates unchanged. Changed loader/new timestamp tests; preserved
+existing untracked IV tests, upgrading only their timestamp fixture and preservation checks.
+No commit/stage/push; existing `backtesting/data/` untouched. Next bounded task, only if
+requested: usable Deribit event-time semantics or independently linked actual OI/funding
+receipt evidence. Never restore guessed clocks/lineage merely to make the runner execute.
+
 **2026-11-12 D-13 IV contract:** `docs/D13_IV_UNIT_CONTRACT_20261112.md` traces native
 payload→normalization→exposure. Proven Deribit percent/decimal mismatch fixed only at
 `tools/phase4_run.py::load_events`: reuse `implied_vol_normalize(..., 'percent')`, preserve

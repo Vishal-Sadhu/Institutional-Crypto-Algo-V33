@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -41,6 +40,10 @@ class DatasetSpec:
     # "archive": the rows are a historical file, so receive lag is recorded
     # but never treated as staleness; absence is judged by coverage instead.
     freshness_mode: str = "live"
+    # REST snapshots may arrive with older native timestamps. Do not sort that
+    # evidence away or let an older response replace newer market state.
+    check_event_regression: bool = False
+    required_fields: Tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.freshness_mode not in ("live", "archive"):
@@ -49,6 +52,7 @@ class DatasetSpec:
 
 CRITICAL_FLAGS = {
     "MISSING_REQUIRED",
+    "MISSING_RAW_PROVENANCE",
     "MISSING_PRICE",
     "ZERO_PRICE",
     "NEGATIVE_PRICE",
@@ -64,8 +68,11 @@ CRITICAL_FLAGS = {
     "PROXY_LIVE_SIGNAL",
     "PROXY_VENUE_NOT_TAGGED",
     "FUTURE_EVENT_TIME",
+    "EVENT_AHEAD_OF_RECEIPT",
+    "EVENT_TIME_REGRESSION",
     "DUPLICATE",
     "SEQUENCE_GAP",
+    "SEQUENCE_REGRESSION",
     "NO_L2_SNAPSHOT_BEFORE_DELTA",
 }
 
@@ -175,6 +182,14 @@ def validate_rows(
         for name in ("source_venue", "source_dataset", "symbol", "instrument_type", "event_type"):
             if not row.get(name):
                 _flag(flags, f"MISSING_REQUIRED:{name}")
+        channel_required = {
+            "open_interest": ("open_interest",),
+            "funding": ("funding_rate",),
+            "liquidation": ("price", "size", "side"),
+        }.get(row.get("event_type"), ())
+        for name in (*spec.required_fields, *channel_required):
+            if row.get(name) is None or row.get(name) == "":
+                _flag(flags, f"MISSING_REQUIRED:{name}")
         if not receive or int(receive) <= 0:
             _flag(flags, "MISSING_REQUIRED:receive_timestamp_utc")
         if not local or int(local) <= 0:
@@ -188,6 +203,10 @@ def validate_rows(
         else:
             event = int(event)
             receive_i = int(receive) if receive else 0
+            if receive_i and event > receive_i:
+                # A tolerance is not evidence that the clocks are aligned.
+                # Preserve raw clocks and quarantine even sub-tolerance skew.
+                _flag(flags, "EVENT_AHEAD_OF_RECEIPT")
             if receive_i and event > receive_i + spec.max_future_skew_ms:
                 _flag(flags, "FUTURE_EVENT_TIME")
                 report.future_events += 1
@@ -248,6 +267,21 @@ def validate_rows(
         row["data_quality_flags"] = sorted(set(flags))
         annotated.append(row)
 
+    if spec.check_event_regression:
+        high_water: Dict[Tuple[Any, ...], int] = {}
+        # Receipt order is availability order; stable sorting preserves ties.
+        for row in sorted(annotated, key=lambda r: r.get("receive_timestamp_utc") or 0):
+            event = row.get("event_timestamp_utc")
+            if event is None:
+                continue
+            key = tuple(row.get(k) for k in spec.sequence_group)
+            previous = high_water.get(key)
+            if previous is not None and int(event) < previous:
+                row["data_quality_flags"] = sorted(
+                    set(row["data_quality_flags"]) | {"EVENT_TIME_REGRESSION"}
+                )
+            high_water[key] = max(previous, int(event)) if previous is not None else int(event)
+
     # Duplicate detection keeps the first occurrence and quarantines later copies.
     seen: Dict[Tuple[Any, ...], int] = {}
     for idx, row in enumerate(annotated):
@@ -266,13 +300,13 @@ def validate_rows(
         for row in annotated:
             groups[tuple(row.get(k) for k in spec.sequence_group)].append(row)
         for _key, group in groups.items():
-            group.sort(key=lambda r: (r.get("event_timestamp_utc") or r.get("receive_timestamp_utc") or 0))
+            group.sort(key=lambda r: r.get("receive_timestamp_utc") or 0)
             last_seq: Optional[int] = None
             snapshot_seen = False
             for row in group:
                 if row.get("event_type") == "orderbook_snapshot":
-                    snapshot_seen = True
-                    last_seq = _as_int(row.get("sequence_id"))
+                    snapshot_seen = not _is_critical(row.get("data_quality_flags") or [])
+                    last_seq = _as_int(row.get("sequence_id")) if snapshot_seen else None
                     continue
                 if spec.check_l2 and row.get("event_type") == "orderbook_delta" and not snapshot_seen:
                     row["data_quality_flags"] = sorted(
@@ -280,11 +314,19 @@ def validate_rows(
                     )
                 seq = _as_int(row.get("sequence_id"))
                 if seq is not None and last_seq is not None:
-                    if seq > last_seq + 1:
+                    if seq <= last_seq:
+                        row["data_quality_flags"] = sorted(
+                            set(row["data_quality_flags"]) | {"SEQUENCE_REGRESSION"}
+                        )
+                        if spec.check_l2:
+                            snapshot_seen = False
+                    elif seq > last_seq + 1:
                         row["data_quality_flags"] = sorted(
                             set(row["data_quality_flags"]) | {f"SEQUENCE_GAP:{seq - last_seq - 1}"}
                         )
                         report.sequence_gaps += 1
+                        if spec.check_l2:
+                            snapshot_seen = False
                 if seq is not None:
                     last_seq = seq
 

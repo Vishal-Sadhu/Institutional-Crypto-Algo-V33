@@ -1171,13 +1171,6 @@ def _first_float(*values: Any) -> Optional[float]:
     return None
 
 
-def _ms_or(value: Any, default: int) -> int:
-    try:
-        return int(float(value))
-    except (TypeError, ValueError):
-        return int(default)
-
-
 def _underlying_of(symbol: str) -> Optional[str]:
     if symbol.startswith("BTC"):
         return "BTC"
@@ -1231,9 +1224,9 @@ def normalize_binance_liquidations(
         symbol = str(order.get("s") or order.get("symbol") or "")
         if not symbol:
             continue
-        event_ms = _ms_or(order.get("T") or order.get("time") or item.get("E"), receive_ts)
-        published_ms = _ms_or(
-            item.get("E") or order.get("updateTime") or order.get("time"), event_ms
+        event_ms = _ms_from(order.get("T") or order.get("time"), "ms")
+        published_ms = _ms_from(
+            item.get("E") or order.get("updateTime") or order.get("time"), "ms"
         )
         price = _first_float(order.get("ap"), order.get("avgPrice"), order.get("p"), order.get("price"))
         size = _first_float(
@@ -1311,7 +1304,7 @@ def normalize_bybit_liquidations(
         symbol = str(item.get("s") or item.get("symbol") or "")
         if not symbol:
             continue
-        event_ms = _ms_or(item.get("T") or envelope_ts, receive_ts)
+        event_ms = _ms_from(item.get("T"), "ms")
         price = _float(item.get("p") if "p" in item else item.get("price"))
         size = _float(item.get("v") if "v" in item else item.get("size"))
         raw_side = str(item.get("S") or item.get("side") or "").lower() or None
@@ -1324,7 +1317,7 @@ def normalize_bybit_liquidations(
             event_type="liquidation",
             event_ts=event_ms,
             receive_ts=receive_ts,
-            published_ts=event_ms,
+            published_ts=_ms_from(envelope_ts, "ms"),
             precision="ms",
         )
         row.update(

@@ -1212,7 +1212,7 @@ class PitJoinWrapperTests(unittest.TestCase):
             keys=("symbol",),
             max_age_ms=5_000,
         )
-        self.assertEqual(out.to_pylist()[0]["join_status"], "JOINED")
+        self.assertEqual(out.to_pylist()[0]["join_status"], "MISSING_EVENT_TIME")
         self.assertEqual(join_summary(out)["leakage_rows"], 0)
 
     def test_liquidation_receipt_join_blocks_pre_receipt_decisions(self):
@@ -1233,7 +1233,8 @@ class PitJoinWrapperTests(unittest.TestCase):
             keys=("symbol",),
             max_age_ms=5_000,
         )
-        self.assertEqual(after.to_pylist()[0]["join_status"], "JOINED")
+        # Original fixture is old at receipt: arrival cannot refresh the event.
+        self.assertEqual(after.to_pylist()[0]["join_status"], "STALE_EVENT")
         self.assertLessEqual(after.to_pylist()[0]["r_event_guard_timestamp_utc"],
                              after.to_pylist()[0]["decision_timestamp_utc"])
 

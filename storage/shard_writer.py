@@ -51,7 +51,14 @@ class WriterLease:
             import fcntl
             fcntl.flock(self._fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except ImportError:
-            pass
+            try:
+                import msvcrt
+                os.lseek(self._fh.fileno(), 0, os.SEEK_SET)
+                msvcrt.locking(self._fh.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                self._fh.close()
+                self._fh = None
+                raise RuntimeError(f"raw shard writer already active: {self.path}") from exc
         except BlockingIOError as exc:
             self._fh.close()
             self._fh = None
@@ -67,7 +74,14 @@ class WriterLease:
         try:
             import fcntl
             fcntl.flock(self._fh.fileno(), fcntl.LOCK_UN)
-        except (ImportError, OSError):
+        except ImportError:
+            try:
+                import msvcrt
+                os.lseek(self._fh.fileno(), 0, os.SEEK_SET)
+                msvcrt.locking(self._fh.fileno(), msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
+        except OSError:
             pass
         self._fh.close()
         self._fh = None
