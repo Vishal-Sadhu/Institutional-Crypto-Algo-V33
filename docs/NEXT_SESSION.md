@@ -1,5 +1,30 @@
 # NEXT SESSION
 
+**2026-11-12 four-row offline forensics COMPLETE (not Phase 5 acceptance):**
+`docs/PHASE5_FOUR_ROW_CLOCK_FORENSICS_20261112.md` records raw line 3 aggregate IDs
+3514883802–3514883805, all event `1794319892943` / receipt `1794319892917` (+26 ms),
+raw/normalized hashes and exact provenance cross-checks. Reference worker applied zero
+offset; separate live worker's +190 ms server-minus-local summary is diagnostic only.
+The adapter rejects the whole file before interval filtering; no reference events admitted.
+Clock-domain/sign semantics and per-response uncertainty remain unproven (align_table
+subtracts offsets; do not pass server-minus-local +190 directly as a receive offset).
+**Phase 5 remains BLOCKED.** No code/data changes, tests, capture, installs or downloads.
+Do not repeat the inventory or four-row extraction. Next bounded task, if requested:
+specify sign/domain, calibration validity interval and conservative uncertainty contract
+from this evidence; retain rejection if not provable. No automatic implementation/capture.
+
+**2026-11-12 pending-work inventory (documentation only):**
+`docs/PENDING_PHASE_2_4_5_20261112.md` is the bounded Phase 2/4/5 open-item map.
+No code/tests/data changed, no regression rerun. **Refined next smallest task:** offline
+decision table explaining the four event-ahead-of-receipt reference rows (max 26 ms)
+from existing evidence, with raw clocks and uncertainty preserved; trace
+`replay/reference_trades.py::map_file`, `storage/phase2/clock.py::align_table`,
+`storage/phase2/pit.py::pit_join`. Record missing/inaccessible evidence honestly.
+Do not reuse legacy `tools/phase4_run.py` clamped event times or event+1,000 ms modeled
+OI/funding receipts as observed availability. Then resolve Deribit timestamp/IV contracts,
+then concurrent slow-reference loader, then assess a separately authorized synchronized
+capture. Phase 5 remains BLOCKED; no live orders, downloads, merge or push.
+
 ## AUTHORITATIVE HANDOFF — 2026-11-12 recovery follow-up
 
 **Project/runtime:** `D:\V33_Algo_Final` / `D:\V33_Runtime\venv\Scripts\python.exe`.

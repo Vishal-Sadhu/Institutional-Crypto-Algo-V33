@@ -1,5 +1,20 @@
 # MASTER PROGRESS SUMMARY
 
+**2026-11-12 four-row forensics:** exact raw/normalized linkage verified offline for
+3514883802–3514883805: event `1794319892943`, receipt `1794319892917`, +26 ms each.
+Report: `docs/PHASE5_FOUR_ROW_CLOCK_FORENSICS_20261112.md`. Zero offset applied;
+separate +190 ms consensus is diagnostic, not a proved per-response correction.
+Whole-file rejection/zero admission preserved; **Phase 5 BLOCKED**. Docs only, no tests,
+code/data edits or collection. Prior uncommitted inventory and all historical evidence kept.
+
+**2026-11-12 inventory-only update:** `docs/PENDING_PHASE_2_4_5_20261112.md` maps
+pending Phase 2/4/5 IDs to source evidence, acceptance gaps and dependencies, reusing
+prior audits. Phase 5 remains **BLOCKED / INSUFFICIENT_DATA**. Next smallest task:
+offline raw-clock decision table for the four rejected reference events; no timestamp
+rewrites or new capture. Legacy Phase 4 modeled/clamped clocks must remain distinct from
+the strict reference adapter's raw-clock acceptance. No code changes, tests, downloads,
+staging or commits this inventory; all prior recovery/test evidence below is preserved.
+
 ## Current authoritative recovery checkpoint — 2026-11-12
 
 Project: `D:\V33_Algo_Final`; runtime: `D:\V33_Runtime\venv\Scripts\python.exe`.
