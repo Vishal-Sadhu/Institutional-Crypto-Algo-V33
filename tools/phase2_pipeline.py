@@ -690,7 +690,7 @@ class Pipeline:
                                 rows["deribit_chain"].extend(_stamp_local(got, f))
                             except Exception as exc:
                                 thread_errors.append(f"deribit_chain {cur}: {exc}")
-                        next_chain = max(next_chain + 60.0, time.monotonic())
+                        next_chain = max(next_chain + float(self.cfg['coverage'].get('chain_interval_s', 60.0)), time.monotonic())
                     now = time.monotonic()
                     if now >= next_ticker:
                         for cfg in deribit_asset_cfg:
@@ -809,7 +809,7 @@ class Pipeline:
             ),
             raw=raw["deribit_chain"], endpoint="GET /public/get_book_summary_by_currency",
             source="deribit", instruments=sorted({r["symbol"] for r in rows["deribit_chain"]}),
-            requested_range={"live_seconds": seconds, "snapshot_interval_s": 60},
+            requested_range={"live_seconds": seconds, "snapshot_interval_s": float(self.cfg['coverage'].get('chain_interval_s', 60.0))},
             proxy_only=False, live_signal_allowed=True,
             limitations=[
                 "Book summary has no per-row event timestamp and no Greeks; strike/expiry/multiplier come from "

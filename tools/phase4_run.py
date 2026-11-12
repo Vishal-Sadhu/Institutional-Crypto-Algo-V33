@@ -93,7 +93,7 @@ def _float_or_none(value: Any) -> Any:
     return None if value is None else float(value)
 
 
-def load_events() -> Tuple[List[CanonicalEvent], Dict[str, Any], List[Path]]:
+def load_events(*, reference_roots=None) -> Tuple[List[CanonicalEvent], Dict[str, Any], List[Path]]:
     stats: Dict[str, int] = {
         "clock_skew_normalized": 0,
         "book_rows": 0,
@@ -225,6 +225,24 @@ def load_events() -> Tuple[List[CanonicalEvent], Dict[str, Any], List[Path]]:
     stats["funding_rows"] = funding.height
     files.append(funding_path)
 
+    # Reference-only native tape discovery. The adapter keeps actual receipt
+    # clocks and excludes stale archives; Delta trades are never substituted.
+    from replay.reference_trades import select_reference_trades, coherent_reference_context
+    market_receipts = [e.receive_timestamp for e in events if e.event_type in ("BOOK", "TRADE", "OPTION_CHAIN")]
+    reference, reference_report = select_reference_trades(
+        start_ms=min(market_receipts), end_ms=max(market_receipts), roots=reference_roots,
+        max_age_ms=_config().max_feature_age_ms,
+    )
+    coherent = coherent_reference_context(events, reference_report['selected_venue'])
+    reference_report['excluded_other_venue_slow_events'] = len(events)-len(coherent)
+    reference_report['slow_reference_status'] = (
+        'FALLBACK_OI_FUNDING_NOT_LOADED; FAIL_CLOSED' if reference_report['selected_venue']=='bybit'
+        else 'EXISTING_PRIMARY_CONTEXT'
+    )
+    events = coherent
+    events.extend(reference)
+    stats["reference_trades"] = reference_report
+    files.extend(Path(r["path"]) for r in reference_report["candidates"] if r.get("eligible", 0))
     stats["total_events"] = len(events)
     market = [e for e in events if e.event_type in ("BOOK", "TRADE", "OPTION_CHAIN")]
     stats["first_receive_ms"] = min(e.receive_timestamp for e in events)

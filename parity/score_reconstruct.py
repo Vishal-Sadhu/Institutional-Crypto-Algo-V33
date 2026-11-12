@@ -9,6 +9,8 @@ re-runs the *unmodified* production scorer.
 
 The reconstruction is a check, not a shortcut: ``verify_reconstruction`` measures
 how closely the rebuilt score reproduces the recorded ``institutional_score``.
+New ledgers also preserve the D-13 exposure state in the audit payload, at full
+precision. Legacy ledgers without it predate D-13 and keep dealer unavailable.
 The only lossy input is the six-decimal rounding of the channel scores, which
 bounds the error well below the Level 4 model tolerance.
 """
@@ -126,8 +128,23 @@ def reconstruct_inputs(row: Mapping[str, Any]) -> ScoreInputs:
     delta_fresh = _state_reason(row.get("delta_trigger_state")) != "DELTA_BOOK_STALE_OR_MISSING"
     confirmed = str(row.get("confirmation_state")) == "CONFIRMED"
 
+    # Independent mapping from recorded exposure, not replay's score builder or
+    # its computed final score. Net exposure cannot supply the imbalance's
+    # absolute-row denominator, so it must not be guessed from ledger `charm`.
+    payload = json.loads(row.get("distance_to_trigger_json") or "{}")
+    exposure = payload.get("options_exposure")
+    dealer_available = False
+    flip_valid = False
+    charm_score = 50.0
+    if exposure is not None:
+        dealer_available = exposure["net_gex"] is not None and exposure["n_strikes"] >= 2
+        flip_valid = exposure["flip_valid"]
+        imbalance = exposure["charm_imbalance"]
+        if exposure["charm_available"] and imbalance is not None:
+            charm_score = max(0.0, min(100.0, 50.0 + 50.0 * math.tanh(float(imbalance))))
+
     available = {
-        "dealer_positioning": False,
+        "dealer_positioning": dealer_available,
         "spot_perp_cvd": cvd is not None,
         "options_flow": channels["options_flow"] is not None,
         "oi_funding": channels["oi_funding"] is not None,
@@ -142,8 +159,8 @@ def reconstruct_inputs(row: Mapping[str, Any]) -> ScoreInputs:
     return ScoreInputs(
         gex_score=50.0,
         vanna_score=50.0,
-        charm_score=50.0,
-        gex_flip_valid=False,
+        charm_score=charm_score,
+        gex_flip_valid=flip_valid,
         cvd_score=cvd_score,
         options_flow_score=_or(channels["options_flow"], 50.0),
         oi_funding_score=_or(channels["oi_funding"], 50.0),

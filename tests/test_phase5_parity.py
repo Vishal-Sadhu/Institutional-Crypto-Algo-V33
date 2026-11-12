@@ -74,7 +74,7 @@ from parity.reconnect import (
     SNAPSHOT_RESYNC,
     analyse_reconnects,
 )
-from parity.score_reconstruct import reconstruct_score, verify_reconstruction
+from parity.score_reconstruct import reconstruct_inputs, reconstruct_score, verify_reconstruction
 from parity.taxonomy import (
     ALL_DIFF_CLASSES,
     DIFF_CLASS_COUNT,
@@ -535,6 +535,72 @@ class TestInjectedDivergences(unittest.TestCase):
 #  Score reconstruction
 # ══════════════════════════════════════════════════════════════════════════════
 class TestScoreReconstruction(unittest.TestCase):
+    # UNIT_TEST_ONLY: controlled synthetic events exercise the audit boundary;
+    # these tests are not real-market or profitability validation.
+    def _dealer_row(self):
+        return next(
+            row for row in fixture().replay_result.ledger.iter_rows(named=True)
+            if json.loads(row["distance_to_trigger_json"])["options_exposure"]["n_strikes"] >= 2
+            and row["institutional_score"] > 0.0
+        )
+
+    def test_d13_dealer_weight_is_reconstructed_from_exposure(self):
+        row = self._dealer_row()
+        inputs = reconstruct_inputs(row)
+        self.assertTrue(inputs.component_available["dealer_positioning"])
+        self.assertFalse(inputs.component_available["vanna_charm"])
+        self.assertAlmostEqual(reconstruct_score(row).score, row["institutional_score"], delta=1e-6)
+
+    def test_d13_charm_and_flip_are_independently_mapped(self):
+        row = self._dealer_row()
+        payload = json.loads(row["distance_to_trigger_json"])
+        for imbalance, expected in ((0.0, 50.0), (1.0, 88.07970779778825),
+                                    (-1.0, 11.920292202211758)):
+            with self.subTest(imbalance=imbalance):
+                payload["options_exposure"].update(charm_available=True,
+                                                 charm_imbalance=imbalance, flip_valid=True)
+                row["distance_to_trigger_json"] = json.dumps(payload)
+                inputs = reconstruct_inputs(row)
+                self.assertAlmostEqual(inputs.charm_score, expected, places=12)
+                self.assertTrue(inputs.gex_flip_valid)
+        payload["options_exposure"]["charm_available"] = False
+        row["distance_to_trigger_json"] = json.dumps(payload)
+        self.assertEqual(reconstruct_inputs(row).charm_score, 50.0)
+
+    def test_d13_availability_requires_gex_and_multiple_strikes(self):
+        row = self._dealer_row()
+        payload = json.loads(row["distance_to_trigger_json"])
+        for gex, strikes in ((None, 2), (0.0, 1), (0.0, 2)):
+            with self.subTest(gex=gex, strikes=strikes):
+                payload["options_exposure"].update(net_gex=gex, n_strikes=strikes)
+                row["distance_to_trigger_json"] = json.dumps(payload)
+                self.assertEqual(reconstruct_inputs(row).component_available["dealer_positioning"],
+                                 gex is not None and strikes >= 2)
+
+    def test_reconstruction_detects_tampered_final_score(self):
+        row = self._dealer_row()
+        row["institutional_score"] += 1.0
+        result = verify_reconstruction(pl.DataFrame([row]), tolerance=1e-6)
+        self.assertEqual(result["rows_beyond_tolerance"], 1)
+
+    def test_reconstruction_detects_tampered_exposure(self):
+        row = self._dealer_row()
+        payload = json.loads(row["distance_to_trigger_json"])
+        payload["options_exposure"].update(charm_available=True, charm_imbalance=1.0,
+                                         flip_valid=True)
+        row["distance_to_trigger_json"] = json.dumps(payload)
+        self.assertGreater(abs(reconstruct_score(row).score - row["institutional_score"]), 1e-6)
+
+    def test_legacy_payload_retains_pre_d13_unavailable_dealer(self):
+        row = self._dealer_row()
+        payload = json.loads(row["distance_to_trigger_json"])
+        del payload["options_exposure"]
+        row["distance_to_trigger_json"] = json.dumps(payload)
+        inputs = reconstruct_inputs(row)
+        self.assertFalse(inputs.component_available["dealer_positioning"])
+        self.assertEqual(inputs.charm_score, 50.0)
+        self.assertFalse(inputs.gex_flip_valid)
+
     def test_every_ledger_row_reconstructs_within_tolerance(self):
         run = fixture()
         verification = verify_reconstruction(run.replay_result.ledger, tolerance=1e-6)
@@ -546,7 +612,7 @@ class TestScoreReconstruction(unittest.TestCase):
         run = fixture()
         row = run.replay_result.ledger.row(0, named=True)
         score = reconstruct_score(row)
-        self.assertFalse(score.component_available["dealer_positioning"])
+        self.assertTrue(score.component_available["dealer_positioning"])
         self.assertFalse(score.component_available["vanna_charm"])
         self.assertTrue(score.component_available["cross_exchange"])
         decoded = json.loads(score.component_json)

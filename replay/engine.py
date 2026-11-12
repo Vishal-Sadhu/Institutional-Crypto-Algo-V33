@@ -62,6 +62,7 @@ from replay.reasons import (
     TRADE_CONFIRMED,
     select_reasons,
 )
+from features.options_exposure import dealer_options_exposure, exposure_to_score
 from scoring.institutional_scorer import InstitutionalScorer, ScoreInputs, TradeDecision
 
 _FEATURE_META: Dict[str, Dict[str, Any]] = {
@@ -516,9 +517,21 @@ class ReplayEngine:
             bear = sum(1 for s in valid_scores if s < 40.0)
             conflict = 100.0 if bull and bear else 0.0
 
-        gex, gamma_flip = self._chain_gex(option_rows, price_now)
-        vanna = self._chain_greek(option_rows, "vanna")
-        charm = self._chain_greek(option_rows, "charm")
+        # D-13: signed per-option-type dealer exposure (GEX / gamma flip / vanna /
+        # charm) under the declared SHORT_CALLS_LONG_PUTS convention. Previously
+        # gex was summed with dealer_sign=-1 for calls AND puts, which is always
+        # <= 0, so the flip could never be valid and all three values were dropped
+        # before scoring. See features/options_exposure.py for the full contract.
+        exposure = dealer_options_exposure(
+            option_rows,
+            spot=price_now,
+            now_ms=int(stamp),
+            multiplier=float(getattr(cfg, "contract_multiplier", 1.0)),
+        )
+        gex = exposure.net_gex
+        gamma_flip = exposure.gamma_flip
+        vanna = exposure.net_vanna
+        charm = exposure.net_charm
         liquidity_state = (
             "NO_BOOK"
             if latest_book is None
@@ -539,6 +552,7 @@ class ReplayEngine:
             options_valid=options_valid,
             delta_fresh=delta_fresh,
             regime=self._regime(price_now, price_ref),
+            options_exposure=exposure,
         )
 
         failures: List[str] = []
@@ -635,6 +649,21 @@ class ReplayEngine:
                 )
             },
         )
+
+        # Preserve the D-13 inputs needed by the independent score auditor.
+        # Net charm alone cannot recover net / sum(abs(row)); keep the imbalance
+        # unrounded (OptionsExposure.as_row() is a display representation).
+        audit_payload = json.loads(near_miss)
+        audit_payload["options_exposure"] = {
+            "net_gex": exposure.net_gex,
+            "n_strikes": exposure.n_strikes,
+            "charm_available": exposure.charm_available,
+            "charm_imbalance": exposure.charm_imbalance,
+            "flip_valid": exposure.flip_valid,
+            "convention": exposure.convention,
+            "labels": list(exposure.labels),
+        }
+        near_miss = json.dumps(audit_payload, sort_keys=True, separators=(",", ":"))
 
         sim = self._simulate(
             ordered=ordered,
@@ -740,29 +769,17 @@ class ReplayEngine:
     def _chain_gex(
         option_rows: Sequence[Mapping[str, Any]], spot: Optional[float]
     ) -> Tuple[Optional[float], Optional[float]]:
-        if not option_rows or spot is None or spot <= 0:
-            return None, None
-        if all(row.get("gamma") is None for row in option_rows):
-            # No greeks in the capture: report absence, never a synthetic flip.
-            return None, None
-        strikes: List[float] = []
-        values: List[float] = []
-        for row in option_rows:
-            try:
-                values.append(
-                    gex_value(
-                        oi=float(row.get("open_interest") or 0.0),
-                        gamma=float(row.get("gamma") or 0.0),
-                        spot=float(spot),
-                    ).value
-                )
-                strikes.append(float(row.get("strike") or 0.0))
-            except (TypeError, ValueError):
-                continue
-        if not values:
-            return None, None
-        flip = gamma_flip_root(strikes, values) if len(values) >= 2 else None
-        return float(sum(values)), (None if flip is None else float(flip))
+        """(net GEX, gamma flip) — delegates to the single D-13 implementation.
+
+        Retained as a thin entry point so no divergent second GEX path exists.
+        The previous body applied `dealer_sign=-1` to calls *and* puts, which made
+        every value non-positive so the flip could never be found; the corrected
+        maths lives in `features/options_exposure.py`.
+        """
+        exposure = dealer_options_exposure(
+            list(option_rows or []), spot=spot, now_ms=0
+        )
+        return exposure.net_gex, exposure.gamma_flip
 
     @staticmethod
     def _chain_greek(
@@ -911,9 +928,11 @@ class ReplayEngine:
         options_valid: bool,
         delta_fresh: bool,
         regime: str,
+        options_exposure: Any = None,
     ) -> Any:
         return build_institutional_score(
             state=state,
+            options_exposure=options_exposure,
             cvd_value=cvd_value,
             data_quality=data_quality,
             confirmed=confirmed,
@@ -1065,6 +1084,7 @@ def build_institutional_score(
     scorer: InstitutionalScorer,
     asset: str = "BTC",
     decision_ts: Optional[int] = None,
+    options_exposure: Any = None,
 ) -> Any:
     """The ONE `ThreePillarState -> ScoreInputs -> InstitutionalScorer` mapping.
 
@@ -1076,14 +1096,33 @@ def build_institutional_score(
     walk-forward comparisons are reproducible. The scorer's own arithmetic is
     untouched and production behaviour is unchanged (it is still the same call).
     """
+    # ── D-13: Deribit options exposure → bounded directional sub-scores ──────
+    # Only CHARM is treated as directional: time always flows forward, so the
+    # sign of the aggregate dealer charm fixes the direction of forced hedging.
+    # VANNA is directional only given a signed IV-change forecast, which the data
+    # does not carry, so it is reported as exposure but never scored. GEX is a
+    # signed exposure curve with an ASSUMED dealer sign; it is consumed only
+    # through the validated gamma-flip flag, never as a fabricated direction.
+    charm_score: Optional[float] = None
+    flip_valid = False
+    dealer_available = False
+    if options_exposure is not None:
+        flip_valid = bool(getattr(options_exposure, "flip_valid", False))
+        dealer_available = bool(getattr(options_exposure, "dealer_positioning_available", False))
+        imbalance = getattr(options_exposure, "charm_imbalance", None)
+        if getattr(options_exposure, "charm_available", False) and imbalance is not None:
+            charm_score = exposure_to_score(imbalance, reference=1.0)
+
     available = {
-        "dealer_positioning": False,
+        "dealer_positioning": dealer_available,
         "spot_perp_cvd": cvd_value is not None,
         "options_flow": state.options_flow.score is not None,
         "oi_funding": state.oi_funding.score is not None,
         "liquidity_liq": liquidity_state != "NO_BOOK",
         "market_structure": state.market_structure.score is not None,
         "order_flow": state.order_flow.score is not None,
+        # Vanna is NOT directional without an IV-change forecast → the combined
+        # vanna+charm weight stays disabled to avoid double-counting charm.
         "vanna_charm": False,
         "cross_exchange": True,
         "footprint": state.footprint.score is not None,
@@ -1095,8 +1134,8 @@ def build_institutional_score(
     inputs = ScoreInputs(
         gex_score=50.0,
         vanna_score=50.0,
-        charm_score=50.0,
-        gex_flip_valid=False,
+        charm_score=50.0 if charm_score is None else charm_score,
+        gex_flip_valid=flip_valid,
         cvd_score=cvd_score,
         options_flow_score=_score_or(state.options_flow.score, 50.0),
         oi_funding_score=_score_or(state.oi_funding.score, 50.0),
